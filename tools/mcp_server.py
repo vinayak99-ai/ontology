@@ -68,7 +68,7 @@ def build(data_dir):
 
     @mcp.tool(annotations=read_only)
     def lookup_term(term: str) -> dict:
-        """Explain a digital asset term from the ontology: meaning, allowed values and how it relates to other things."""
+        """Explain a digital asset term from the ontology: meaning, allowed values and how it relates to other things. Also lists metrics of that name."""
         ranked = [[], [], []]
         for c in ontology["concepts"]:
             if words(term).rstrip("s") == words(c["name"]).rstrip("s"):
@@ -81,7 +81,8 @@ def build(data_dir):
         show = lambda c: {"name": c["name"], "meaning": c["description"],
                           **({"kind_of": c["extends"][0], "rule": c["derived_by"][0]} if "derived_by" in c else {}),
                           **({"relationships": [re.sub(r"\{(?:\w+:)?(\w+)\}", lambda x: x[1].replace("_", " "), r["verbalizes"][0]) for r in c["relationships"]]} if "relationships" in c else {})}
-        return {"concepts": [show(c) for c in found]}
+        metrics = {n: m["description"] for n, m in layer.metrics.items() if any(matches(term, t) for t in [n, *m["ai_context"]["synonyms"]])}
+        return {"concepts": [show(c) for c in found], "metrics": metrics}
 
     @mcp.tool(annotations=read_only)
     def list_values(metric: str, field: str, search: str | None = None, limit: int = 50) -> dict:

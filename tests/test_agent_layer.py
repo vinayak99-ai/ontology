@@ -139,6 +139,7 @@ def test_mcp_server(folder):
             assert about["dates_available"] == {"first": "2026-01-01", "last": "2026-01-02"}
             term = (await call("lookup_term", term="stablecoins")).data["concepts"]
             assert term[0]["name"] == "Stablecoin" and "peg" not in term[0]["name"].lower()
+            assert "fund_aum" in (await call("lookup_term", term="AUM")).data["metrics"]
             assert (await call("list_values", metric="fund_aum", field="fund_custodian.entity_name", search="custody")).data["values"] == ["Sample Custody Bank"]
             many = [call("query_metrics", metrics=["tvl"], filters=[{"field": "protocols.protocol_type", "value": "LENDING"}]) for _ in range(12)]
             assert all(r.data["rows"] == [{"tvl": 5000.0}] for r in await asyncio.gather(*many))
