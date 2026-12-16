@@ -2,3 +2,4 @@ __pycache__/
 .pytest_cache/
 *.parquet
 sample_data/
+node_modules/

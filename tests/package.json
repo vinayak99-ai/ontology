@@ -1,0 +1,8 @@
+{
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@neo4j-cypher/language-support": "2.0.0-next.6",
+    "@neo4j/ontology-graph-spec": "3.0.1"
+  }
+}

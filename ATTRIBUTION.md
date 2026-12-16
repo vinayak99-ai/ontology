@@ -5,6 +5,7 @@ Definitions here were written for this repository. These public projects supplie
 | Source | Commit | Licence | Used for |
 |---|---|---|---|
 | [apache/ossie](https://github.com/apache/ossie) | `58d5494` | Apache 2.0 | File format and validators |
+| [neo4j/ontology-graph-spec](https://github.com/neo4j/ontology-graph-spec) | `f745e08` | Apache 2.0 | Format and validator for the Neo4j model |
 | [edmcouncil/fibo](https://github.com/edmcouncil/fibo) | `33a92cd` | MIT | Identifiers for digital assets, funds, securities and currencies |
 | [messari/subgraphs](https://github.com/messari/subgraphs) | `2711ac9` | MIT, Copyright (c) 2018-2022 Messari Inc. | Protocol types, permission types, and the split between total, supply-side and protocol revenue |
 | [rpi-scales/DeFi-Ontology](https://github.com/rpi-scales/DeFi-Ontology) | `7c5932b` | Apache 2.0 | Stablecoin types, token types, DeFi application types and attack types |

@@ -1,0 +1,52 @@
+# Read-only graph queries. build_graph_model.py copies them into digital_assets.graph.yaml
+# as tools that agents can call.
+
+shared_transfer_agent:
+  description: Pairs of tokenized funds that use the same transfer agent.
+  query: |
+    MATCH (a:TokenizedFund)-[:HAS_TRANSFER_AGENT]->(e:LegalEntity)<-[:HAS_TRANSFER_AGENT]-(b:TokenizedFund)
+    WHERE a.fund_id < b.fund_id
+    RETURN e.name AS transfer_agent, a.name AS fund, b.name AS other_fund
+    ORDER BY transfer_agent, fund, other_fund
+
+funds_without_transfer_agent:
+  description: Tokenized funds with no transfer agent recorded. Absence means unknown or undisclosed, not that none exists.
+  query: |
+    MATCH (f:TokenizedFund)
+    WHERE NOT (f)-[:HAS_TRANSFER_AGENT]->(:LegalEntity)
+    RETURN f.fund_id AS fund_id, f.name AS fund
+    ORDER BY fund_id
+
+blockchains_for_fund:
+  description: Blockchains on which a fund's tokens are deployed.
+  parameters:
+    fund_id: {type: STRING, description: Fund identifier}
+  query: |
+    MATCH (:TokenizedFund {fund_id: $fund_id})<-[:SHARE_OF]-(a:DigitalAsset)<-[:DEPLOYMENT_OF]-(d:TokenDeployment)-[:ON_BLOCKCHAIN]->(c:Blockchain)
+    RETURN a.symbol AS token, c.name AS blockchain, d.contract_address AS contract
+    ORDER BY token, blockchain
+
+protocols_exposed_to_issuer:
+  description: Protocols with a pool that accepts an asset issued by the given company.
+  parameters:
+    entity_id: {type: STRING, description: Legal entity identifier}
+  query: |
+    MATCH (:LegalEntity {entity_id: $entity_id})<-[:ISSUED_BY]-(a:DigitalAsset)<-[:ACCEPTS]-(pool:Pool)-[:BELONGS_TO]->(p:Protocol)
+    RETURN p.name AS protocol, collect(DISTINCT a.asset_id) AS assets, count(DISTINCT pool) AS pools
+    ORDER BY protocol
+
+issuers_touched_by_incidents:
+  description: Issuers whose assets are accepted by a protocol that has had a security incident. Shows a connection, not a loss.
+  query: |
+    MATCH (i:SecurityIncident)-[:AFFECTED]->(p:Protocol)<-[:BELONGS_TO]-(:Pool)-[:ACCEPTS]->(a:DigitalAsset)-[:ISSUED_BY]->(e:LegalEntity)
+    RETURN e.name AS issuer, p.name AS protocol, i.attack_vector AS attack_vector, count(DISTINCT a) AS assets
+    ORDER BY issuer, protocol, attack_vector
+
+claims_on_asset:
+  description: Wrapped, bridged and staked versions of an asset, directly or through several steps.
+  parameters:
+    asset_id: {type: STRING, description: Underlying asset identifier}
+  query: |
+    MATCH path = (claim:DigitalAsset)-[:WRAPS|BRIDGED_FROM|STAKING_RECEIPT_FOR*1..5]->(:DigitalAsset {asset_id: $asset_id})
+    RETURN claim.asset_id AS claim, claim.asset_class AS asset_class, min(length(path)) AS steps
+    ORDER BY steps, claim

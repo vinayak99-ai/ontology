@@ -1,0 +1,3 @@
+duckdb
+neo4j
+pyyaml

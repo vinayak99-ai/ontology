@@ -12,7 +12,7 @@ from collections import Counter
 
 import pytest
 
-from engine import ROOT, Engine
+from engine import ROOT, Engine, concepts, root_of
 from sample_data import TABLES, write
 
 OWN_DATA = os.environ.get("DATA_DIR")
@@ -87,33 +87,19 @@ def test_multiplicities(e, filled):
                 assert all(n == 1 for n in Counter(l[-1] for l in links).values()), (c["name"], r["name"])
 
 
-def members(e, filled, name):
-    """Objects of a concept, following 'Parent.rel == VALUE' derivations."""
-    concept = next(c for c in e.ontology["concepts"] if c["name"] == name)
-    if "derived_by" not in concept:
-        return filled[0][name]
-    relation, value = re.fullmatch(r"\w+\.(\w+) == '(\w+)'", concept["derived_by"][0]).groups()
-    root = parent = concept["extends"][0]
-    while root not in filled[0]:
-        root = next(c for c in e.ontology["concepts"] if c["name"] == root)["extends"][0]
-    return {a for a, v in filled[1][f"{root}.{relation}"] if v == value} & members(e, filled, parent)
-
-
 def test_required_relationships_are_present(e, filled):
     checked = 0
     for c in e.ontology["concepts"]:
         if c["type"] != "EntityType":
             continue
-        root = c["name"]
-        while root not in filled[0]:
-            root = next(x for x in e.ontology["concepts"] if x["name"] == root)["extends"][0]
-        ids = next(x for x in e.ontology["concepts"] if x["name"] == root)["identify_by"]
+        root = root_of(e.ontology, c["name"])
+        ids = concepts(e.ontology)[root]["identify_by"]
         for rule in c.get("requires", []):
             names = [part.split(".")[1] for part in rule.split(" OR ")]
             if set(names) <= set(ids):
                 continue  # part of the key, covered by the primary key test
             having = {l[0] for n in names for l in filled[1].get(f"{root}.{n}", ())}
-            lacking = members(e, filled, c["name"]) - having
+            lacking = e.members(filled, c["name"]) - having
             assert not lacking, (rule, sorted(lacking)[:5])
             checked += 1
     assert checked >= 7
@@ -202,7 +188,7 @@ def test_ambiguous_join_is_refused(e):
 
 @sample_only
 def test_derived_subtypes(e, filled):
-    assert members(e, filled, "Stablecoin") == {"usdx", "usdx-old", "eurx"}
-    assert members(e, filled, "AlgorithmicStablecoin") == {"usdx-old"}
-    assert members(e, filled, "Layer2Blockchain") == {"cedar"}
+    assert e.members(filled, "Stablecoin") == {"usdx", "usdx-old", "eurx"}
+    assert e.members(filled, "AlgorithmicStablecoin") == {"usdx-old"}
+    assert e.members(filled, "Layer2Blockchain") == {"cedar"}
     assert filled[1]["TokenizedFund.transfer_agent"] == {("f-gov", "e-agent")}

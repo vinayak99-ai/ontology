@@ -1,4 +1,7 @@
-"""Small DuckDB runner for the YAML files. Meant for testing, not production."""
+"""Reads the YAML files and runs them on Parquet files with DuckDB.
+
+Used by the tests and by the Neo4j loader.
+"""
 import re
 from pathlib import Path
 
@@ -10,6 +13,18 @@ ROOT = Path(__file__).resolve().parent.parent
 
 def load(kind):
     return yaml.safe_load((ROOT / f"digital_assets.{kind}.yaml").read_text())
+
+
+def concepts(ontology):
+    return {c["name"]: c for c in ontology["concepts"]}
+
+
+def root_of(ontology, name):
+    """Top entity type above a subtype: FiatBackedStablecoin -> DigitalAsset."""
+    by_name = concepts(ontology)
+    while by_name[name].get("extends"):
+        name = by_name[name]["extends"][0]
+    return name
 
 
 class Engine:
@@ -106,3 +121,12 @@ class Engine:
             for node in m["link_mappings"]:
                 walk(node, [])
         return objects, links
+
+    def members(self, filled, name):
+        """Objects of a concept, following derivations such as "Parent.rel == 'VALUE'"."""
+        concept = concepts(self.ontology)[name]
+        if "derived_by" not in concept:
+            return filled[0][name]
+        relation, value = re.fullmatch(r"\w+\.(\w+) == '(\w+)'", concept["derived_by"][0]).groups()
+        links = filled[1].get(f"{root_of(self.ontology, name)}.{relation}", ())
+        return {a for a, v in links if v == value} & self.members(filled, concept["extends"][0])

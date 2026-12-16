@@ -1,6 +1,6 @@
-duckdb
+-r ../requirements.txt
+falkordblite
 jsonschema
 pytest
-pyyaml
 rdflib
 sqlglot

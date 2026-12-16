@@ -410,6 +410,8 @@ concepts:
         verbalizes:
           - '{Blockchain} charges fees in {DigitalAsset}'
           - '{DigitalAsset} pays fees on {Blockchain}'
+        annotations:
+          neo4j:type: CHARGES_FEES_IN
 
   - name: Layer2Blockchain
     type: EntityType
@@ -679,6 +681,8 @@ concepts:
         multiplicity: ManyToOne
         verbalizes:
           - '{TokenDeployment} lives on {Blockchain}'
+        annotations:
+          neo4j:type: ON_BLOCKCHAIN
       - name: contract_address
         roles:
           - concept: ContractAddress
@@ -692,6 +696,8 @@ concepts:
         verbalizes:
           - '{TokenDeployment} is a deployment of {DigitalAsset}'
           - '{DigitalAsset} is deployed as {TokenDeployment}'
+        annotations:
+          neo4j:type: DEPLOYMENT_OF
       - name: token_standard
         roles:
           - concept: TokenStandard
@@ -858,12 +864,16 @@ concepts:
         verbalizes:
           - '{Pool} belongs to {Protocol}'
           - '{Protocol} operates {Pool}'
+        annotations:
+          neo4j:type: BELONGS_TO
       - name: blockchain
         roles:
           - concept: Blockchain
         multiplicity: ManyToOne
         verbalizes:
           - '{Pool} runs on {Blockchain}'
+        annotations:
+          neo4j:type: ON_BLOCKCHAIN
       - name: accepts
         roles:
           - concept: DigitalAsset
@@ -957,6 +967,8 @@ concepts:
         verbalizes:
           - '{TokenizedFund} uses transfer agent {LegalEntity:transfer_agent}'
           - '{LegalEntity:transfer_agent} keeps the shareholder record of {TokenizedFund}'
+        annotations:
+          neo4j:type: HAS_TRANSFER_AGENT
       - name: administrator
         roles:
           - concept: LegalEntity
@@ -964,6 +976,8 @@ concepts:
         multiplicity: ManyToOne
         verbalizes:
           - '{TokenizedFund} is administered by {LegalEntity:administrator}'
+        annotations:
+          neo4j:type: ADMINISTERED_BY
       - name: custodian
         roles:
           - concept: LegalEntity
@@ -971,6 +985,8 @@ concepts:
         multiplicity: ManyToOne
         verbalizes:
           - '{TokenizedFund} keeps its assets with {LegalEntity:custodian}'
+        annotations:
+          neo4j:type: HAS_CUSTODIAN
       - name: nav_per_share_on
         roles:
           - concept: Date
@@ -1018,6 +1034,8 @@ concepts:
         verbalizes:
           - '{SecurityIncident} affected {Protocol}'
           - '{Protocol} suffered {SecurityIncident}'
+        annotations:
+          neo4j:type: AFFECTED
       - name: occurred_on
         roles:
           - concept: Date
