@@ -115,14 +115,14 @@ DAY2 = "{t}.date = DATE '2026-01-02'"
 
 # Worked out by hand from sample_data.py, for both days together.
 EXPECTED = {
-    "market_cap": ((100000 + 200000 + 50000 + 1000 + 11000 + 10000 + 10000 + 10000 + 30000 + 60000) + (110000 + 200000 + 49500 + 800 + 11000 + 15000 + 10000 + 11000 + 40000 + 60000)) / 2,
-    "market_cap_ex_claims": (462000 + 486300) / 2,
-    "stablecoin_market_cap": (62000 + 61300) / 2,
+    "avg_market_cap": ((100000 + 200000 + 50000 + 1000 + 11000 + 10000 + 10000 + 10000 + 30000 + 60000) + (110000 + 200000 + 49500 + 800 + 11000 + 15000 + 10000 + 11000 + 40000 + 60000)) / 2,
+    "avg_market_cap_ex_claims": (462000 + 486300) / 2,
+    "avg_stablecoin_market_cap": (62000 + 61300) / 2,
     "asset_volume": 82000,
     "asset_turnover": 82000 / (482000 + 507300),
     "max_peg_deviation_bps": 2000,
-    "supply_on_chain": (50000 + 49500) / 2,
-    "tvl": (26000 + 27000) / 2,
+    "avg_supply_on_chain": (50000 + 49500) / 2,
+    "avg_tvl": (26000 + 27000) / 2,
     "protocol_volume": 24000,
     "total_revenue": 90,
     "protocol_revenue": 16,
@@ -130,9 +130,9 @@ EXPECTED = {
     "annualised_protocol_revenue": 16 * 365 / 2,
     "lending_utilisation": 9000 / 20000,
     "daily_active_accounts": (60 + 84) / 2,
-    "pool_tvl": (26000 + 27000) / 2,
+    "avg_pool_tvl": (26000 + 27000) / 2,
     "pool_fee_apr": 74 * 365 / 53000,
-    "fund_aum": (160000 + 170000) / 2,
+    "avg_fund_aum": (160000 + 170000) / 2,
     "fund_tokenized_share": 190000 / 330000,
     "fund_net_flows": 20000 - 6000,
     "fund_net_yield": (0.04 * 210000 + 0.05 * 120000) / 330000,
@@ -141,9 +141,31 @@ EXPECTED = {
 }
 
 
+# Period-end metrics, worked out for 2 January.
+EXPECTED_DAY2 = {
+    "market_cap": 507300, "market_cap_ex_claims": 486300, "stablecoin_market_cap": 61300,
+    "supply_on_chain": 49500, "tvl": 27000, "pool_tvl": 27000, "fund_aum": 170000,
+}
+
+
 @sample_only
 def test_every_metric_has_an_expected_value(e):
-    assert set(e.metrics) == set(EXPECTED)
+    assert set(e.metrics) == set(EXPECTED) | set(EXPECTED_DAY2)
+
+
+@sample_only
+@pytest.mark.parametrize("name", sorted(EXPECTED_DAY2))
+def test_period_end_metric_needs_one_date(e, name):
+    base = re.search(r"(\w+)\.\w+", e.metrics[name]).group(1)
+    assert e.metric(name, where=DAY2.format(t=base)) == EXPECTED_DAY2[name]
+    assert e.metric(name) is None, "no value is better than one added up over dates"
+
+
+def test_every_metric_says_how_it_behaves_over_time(e):
+    for m in e.model["metrics"]:
+        over = m["ai_context"]["over_time"]
+        assert over in ("period_end", "average", "sum", "maximum")
+        assert (over == "period_end") == m["expression"]["sql"].startswith("CASE WHEN COUNT(DISTINCT"), m["name"]
 
 
 @sample_only

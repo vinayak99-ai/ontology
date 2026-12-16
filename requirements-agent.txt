@@ -1,0 +1,8 @@
+# Tested together. boring-semantic-layer 0.3.19 does not work with DuckDB 2.0.
+boring-semantic-layer==0.3.19
+ibis-framework[duckdb]==11.0.0
+duckdb>=1.3,<1.4
+fastmcp==4.2.10
+pandas
+pyyaml
+sqlglot

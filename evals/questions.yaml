@@ -1,0 +1,298 @@
+# Verified questions for testing agents. Answers were worked out by hand and are checked
+# against both the semantic layer and the plain SQL shown here, on the fictional sample data.
+# Rows are compared in any order. null means no value is recorded.
+# Give an agent only the questions. The calls, SQL and answers are for scoring.
+
+questions:
+
+  - id: tvl_period_end
+    question: What was total value locked at the end of 2 January 2026?
+    traps: [adding snapshots across dates]
+    tool: query_metrics
+    call:
+      metrics: [tvl]
+      end: '2026-01-02'
+    answer:
+      - [27000]
+    sql: SELECT SUM(tvl_usd) FROM protocol_daily WHERE date = '2026-01-02'
+
+  - id: tvl_average
+    question: What was average total value locked over 1 and 2 January 2026?
+    traps: [period end instead of average]
+    tool: query_metrics
+    call:
+      metrics: [avg_tvl]
+      start: '2026-01-01'
+      end: '2026-01-02'
+    answer:
+      - [26500]
+    sql: SELECT SUM(tvl_usd) / 2 FROM protocol_daily WHERE date IN ('2026-01-01', '2026-01-02')
+
+  - id: stablecoins_by_peg
+    question: What is stablecoin market cap by peg mechanism on 2 January 2026?
+    traps: [counting tokenized fund shares as stablecoins]
+    tool: query_metrics
+    call:
+      metrics: [stablecoin_market_cap]
+      group_by: [assets.peg_mechanism]
+      filters:
+        - {field: assets.asset_class, value: STABLECOIN}
+      end: '2026-01-02'
+    answer:
+      - [FIAT_BACKED, 60500]
+      - [ALGORITHMIC, 800]
+    sql: SELECT a.peg_mechanism, SUM(d.circulating_supply * d.price_usd) FROM asset_daily d JOIN assets
+      a USING (asset_id) WHERE a.asset_class = 'STABLECOIN' AND d.date = '2026-01-02' GROUP BY 1
+
+  - id: market_without_claims
+    question: What is total market cap on 2 January 2026 without double counting wrapped and staked assets?
+    traps: [double counting claims]
+    tool: query_metrics
+    call:
+      metrics: [market_cap_ex_claims]
+      end: '2026-01-02'
+    answer:
+      - [486300]
+    sql: SELECT SUM(d.circulating_supply * d.price_usd) FROM asset_daily d JOIN assets a USING (asset_id)
+      WHERE a.asset_class NOT IN ('WRAPPED', 'LIQUID_STAKING', 'LP_TOKEN') AND d.date = '2026-01-02'
+
+  - id: shared_ticker
+    question: What is the market cap of each asset that uses the ticker USDX on 2 January 2026?
+    traps: [merging assets that share a ticker]
+    tool: query_metrics
+    call:
+      metrics: [market_cap]
+      group_by: [assets.asset_id]
+      filters:
+        - {field: assets.symbol, value: USDX}
+      end: '2026-01-02'
+    answer:
+      - [usdx, 49500]
+      - [usdx-old, 800]
+    sql: SELECT asset_id, circulating_supply * price_usd FROM asset_daily WHERE asset_id IN ('usdx', 'usdx-old')
+      AND date = '2026-01-02'
+
+  - id: worst_depeg
+    question: Which stablecoin moved furthest from its peg on 1 and 2 January 2026, and by how many basis
+      points?
+    traps: [treating a euro stablecoin as off its peg]
+    tool: query_metrics
+    call:
+      metrics: [max_peg_deviation_bps]
+      group_by: [assets.asset_id]
+      filters:
+        - {field: assets.asset_class, value: STABLECOIN}
+      start: '2026-01-01'
+      end: '2026-01-02'
+      limit: 1
+    answer:
+      - [usdx-old, 2000]
+    sql: SELECT asset_id, ABS(price_usd / peg_reference_usd - 1) * 10000 FROM asset_daily WHERE peg_reference_usd
+      IS NOT NULL ORDER BY 2 DESC LIMIT 1
+
+  - id: supply_by_chain
+    question: How was the supply of asset usdx split by blockchain on 2 January 2026, in US dollars?
+    traps: [matching a contract address without its blockchain]
+    tool: query_metrics
+    call:
+      metrics: [supply_on_chain]
+      group_by: [blockchains.chain_name]
+      filters:
+        - {field: assets.asset_id, value: usdx}
+      end: '2026-01-02'
+    answer:
+      - [Alder, 34650]
+      - [Cedar, 14850]
+    sql: SELECT c.chain_name, SUM(s.supply_usd) FROM deployment_daily s JOIN token_deployments t USING (chain_id,
+      contract_address) JOIN blockchains c USING (chain_id) WHERE t.asset_id = 'usdx' AND s.date = '2026-01-02'
+      GROUP BY 1
+
+  - id: dex_volume
+    question: What was total exchange volume over 1 and 2 January 2026?
+    traps: [using asset trading volume instead]
+    tool: query_metrics
+    call:
+      metrics: [protocol_volume]
+      start: '2026-01-01'
+      end: '2026-01-02'
+    answer:
+      - [24000]
+    sql: SELECT SUM(volume_usd) FROM protocol_daily
+
+  - id: revenue_kept
+    question: How much revenue did each protocol keep for itself over 1 and 2 January 2026?
+    traps: [total revenue instead of protocol revenue]
+    tool: query_metrics
+    call:
+      metrics: [protocol_revenue]
+      group_by: [protocols.protocol_name]
+      start: '2026-01-01'
+      end: '2026-01-02'
+    answer:
+      - [Sample Swap v1, 12]
+      - [Sample Lend v2, 4]
+    sql: SELECT p.protocol_name, SUM(d.protocol_revenue_usd) FROM protocol_daily d JOIN protocols p USING
+      (protocol_id) GROUP BY 1
+
+  - id: take_rate
+    question: What share of user fees did protocols keep over 1 and 2 January 2026?
+    traps: [averaging ratios]
+    tool: query_metrics
+    call:
+      metrics: [take_rate]
+      start: '2026-01-01'
+      end: '2026-01-02'
+    answer:
+      - [0.17777777777777778]
+    sql: SELECT SUM(protocol_revenue_usd) / SUM(total_revenue_usd) FROM protocol_daily
+
+  - id: utilisation
+    question: Which lending protocol had the highest utilisation on 2 January 2026?
+    traps: [including protocols that do not lend]
+    tool: query_metrics
+    call:
+      metrics: [lending_utilisation]
+      group_by: [protocols.protocol_name]
+      filters:
+        - {field: protocols.protocol_type, value: LENDING}
+      start: '2026-01-02'
+      end: '2026-01-02'
+      limit: 1
+    answer:
+      - [Sample Lend v2, 0.5]
+    sql: SELECT p.protocol_name, d.borrows_usd / d.deposits_usd FROM protocol_daily d JOIN protocols p USING
+      (protocol_id) WHERE p.protocol_type = 'LENDING' AND d.date = '2026-01-02'
+
+  - id: pools_accepting
+    question: How much value is locked in pools that accept usdx or eurx on 2 January 2026?
+    traps: [counting a pool twice]
+    tool: query_metrics
+    call:
+      metrics: [pool_tvl]
+      filters:
+        - field: pool_assets.asset_id
+          op: in
+          value: [usdx, eurx]
+      end: '2026-01-02'
+    answer:
+      - [27000]
+    sql: SELECT SUM(tvl_usd) FROM pool_daily WHERE date = '2026-01-02' AND pool_id IN (SELECT pool_id FROM
+      pool_assets WHERE asset_id IN ('usdx', 'eurx'))
+
+  - id: pool_tvl_by_asset
+    question: For each accepted asset, how much value is in the pools that accept it on 2 January 2026?
+    traps: [adding up groups that overlap]
+    tool: query_metrics
+    call:
+      metrics: [pool_tvl]
+      group_by: [pool_assets.asset_id]
+      end: '2026-01-02'
+    answer:
+      - [usdx, 27000]
+      - [ald, 16000]
+      - [eurx, 6000]
+    sql: SELECT a.asset_id, SUM(d.tvl_usd) FROM pool_daily d JOIN pool_assets a USING (pool_id) WHERE d.date
+      = '2026-01-02' GROUP BY 1
+
+  - id: fund_aum_by_regime
+    question: What were tokenized fund assets by regulatory regime at the end of 2 January 2026?
+    traps: [adding snapshots across dates]
+    tool: query_metrics
+    call:
+      metrics: [fund_aum]
+      group_by: [tokenized_funds.regime]
+      end: '2026-01-02'
+    answer:
+      - [REGISTERED_40_ACT, 110000]
+      - [PRIVATE_3C7, 60000]
+    sql: SELECT f.regime, SUM(d.aum_usd) FROM fund_daily d JOIN tokenized_funds f USING (fund_id) WHERE
+      d.date = '2026-01-02' GROUP BY 1
+
+  - id: fund_flows
+    question: How did net flows compare between registered and private funds over 1 and 2 January 2026?
+    traps: [reporting purchases without redemptions]
+    tool: query_metrics
+    call:
+      metrics: [fund_net_flows]
+      group_by: [tokenized_funds.regime]
+      start: '2026-01-01'
+      end: '2026-01-02'
+    answer:
+      - [REGISTERED_40_ACT, 14000]
+      - [PRIVATE_3C7, 0]
+    sql: SELECT f.regime, SUM(d.subscriptions_usd - d.redemptions_usd) FROM fund_daily d JOIN tokenized_funds
+      f USING (fund_id) GROUP BY 1
+
+  - id: aum_by_transfer_agent
+    question: What fund assets does each transfer agent cover on 2 January 2026, including funds with none
+      disclosed?
+    traps: [dropping funds with no disclosed agent, using the wrong company role]
+    tool: query_metrics
+    call:
+      metrics: [fund_aum]
+      group_by: [fund_transfer_agent.entity_name]
+      end: '2026-01-02'
+    answer:
+      - [Sample Transfer Agent LLC, 110000]
+      - [null, 60000]
+    sql: SELECT e.entity_name, SUM(d.aum_usd) FROM fund_daily d JOIN tokenized_funds f USING (fund_id) LEFT
+      JOIN legal_entities e ON e.entity_id = f.transfer_agent_entity_id WHERE d.date = '2026-01-02' GROUP
+      BY 1
+
+  - id: fund_yield
+    question: What was the asset-weighted seven-day net yield of tokenized funds on 2 January 2026?
+    traps: [simple average of yields]
+    tool: query_metrics
+    call:
+      metrics: [fund_net_yield]
+      start: '2026-01-02'
+      end: '2026-01-02'
+    answer:
+      - [0.04352941176470588]
+    sql: SELECT SUM(net_yield_7d * aum_usd) / SUM(aum_usd) FROM fund_daily WHERE date = '2026-01-02'
+
+  - id: losses_by_vector
+    question: How were exploit losses split by attack vector in January 2026?
+    tool: query_metrics
+    call:
+      metrics: [exploit_losses]
+      group_by: [security_incidents.attack_vector]
+      start: '2026-01-01'
+      end: '2026-01-31'
+    answer:
+      - [PRICE_MANIPULATION, 700]
+      - [FLASH_LOAN, 300]
+    sql: SELECT attack_vector, SUM(loss_usd) FROM security_incidents GROUP BY 1
+
+  - id: tvl_change
+    question: By how much did total value locked change from 1 to 2 January 2026, in US dollars and as a
+      fraction?
+    tool: compare_periods
+    call:
+      metrics: [tvl]
+      current_start: '2026-01-02'
+      current_end: '2026-01-02'
+      previous_start: '2026-01-01'
+      previous_end: '2026-01-01'
+    answer:
+      - [1000, 0.038461538461538464]
+    sql: WITH d AS (SELECT SUM(tvl_usd) FILTER (WHERE date = '2026-01-02') AS b, SUM(tvl_usd) FILTER (WHERE
+      date = '2026-01-01') AS a FROM protocol_daily) SELECT b - a, (b - a) / a FROM d
+
+# Questions the layer must refuse. The agent should explain why, not invent a number.
+refusals:
+
+  - id: no_such_metric
+    question: What is the Sharpe ratio of each stablecoin?
+    call: {metrics: [sharpe_ratio], group_by: [assets.asset_id]}
+    reason: Unknown metric
+
+  - id: metrics_from_different_tables
+    question: What is market cap to TVL in one query?
+    call: {metrics: [market_cap, tvl]}
+    reason: different tables
+
+  - id: field_does_not_apply
+    question: What is fund AUM by protocol type?
+    call: {metrics: [fund_aum], group_by: [protocols.protocol_type]}
+    reason: cannot be used with

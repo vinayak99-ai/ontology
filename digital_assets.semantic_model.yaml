@@ -6,10 +6,11 @@ name: digital_assets_model
 description: Tables, joins and metrics for digital asset research. Table and column names are generic placeholders.
 ai_context:
   instructions: 'Join on identifiers, never on symbols. Prices, supply, market cap, TVL and AUM are end-of-day snapshots:
-    never add them across dates; the metrics here already handle that. Volume, revenue and flows add up across dates.
-    Group a metric only by fields of its own table or of tables reached through many-to-one joins. To compare metrics
-    from different daily tables, such as market cap to TVL, calculate each separately and then join the results.
-    Dates are UTC days. Always state the date or range used.'
+    never add them across dates. Metrics named after a snapshot, such as tvl, need a single date: the last date
+    of the period asked about. Their avg_ versions give the daily average. Volume, revenue and flows add up across
+    dates. Group a metric only by fields of its own table or of tables reached through many-to-one joins. To compare
+    metrics from different daily tables, such as market cap to TVL, calculate each separately and then join the
+    results. Dates are UTC days. Always state the date or range used.'
   examples:
     - What is stablecoin market cap by peg mechanism on the latest date?
     - Which lending protocols have the highest utilisation?
@@ -941,38 +942,77 @@ relationships:
 metrics:
 
   - name: market_cap
-    description: Circulating market capitalisation in US dollars. On one date this is the total; over several
-      it is the average daily total.
+    description: 'Circulating market capitalisation in US dollars. Value at the end of the period: the last date
+      with data.'
     expression:
-      sql: SUM(asset_daily.market_cap_usd) / NULLIF(COUNT(DISTINCT asset_daily.date), 0)
+      sql: CASE WHEN COUNT(DISTINCT asset_daily.date) <= 1 THEN SUM(asset_daily.market_cap_usd) END
     datatype: Decimal
     ai_context:
       synonyms: [mcap, market value]
       instructions: Includes wrapped and staked claims. Use market_cap_ex_claims for totals across asset classes.
+      over_time: period_end
+    extended_metadata:
+      desired_direction: neutral
+
+  - name: avg_market_cap
+    description: Circulating market capitalisation in US dollars. Average of the daily totals over the dates selected.
+    expression:
+      sql: SUM(asset_daily.market_cap_usd) / NULLIF(COUNT(DISTINCT asset_daily.date), 0)
+    datatype: Decimal
+    ai_context:
+      synonyms: [average mcap]
+      over_time: average
     extended_metadata:
       desired_direction: neutral
 
   - name: market_cap_ex_claims
+    description: 'Market capitalisation without wrapped, liquid staking and LP tokens, to avoid double counting.
+      Value at the end of the period: the last date with data.'
+    expression:
+      sql: CASE WHEN COUNT(DISTINCT asset_daily.date) <= 1 THEN SUM(asset_daily.market_cap_usd) FILTER (WHERE
+        assets.is_derivative_claim = FALSE) END
+    datatype: Decimal
+    ai_context:
+      synonyms: [total crypto market cap, adjusted market cap]
+      over_time: period_end
+    extended_metadata:
+      desired_direction: neutral
+
+  - name: avg_market_cap_ex_claims
     description: Market capitalisation without wrapped, liquid staking and LP tokens, to avoid double counting.
-      On one date this is the total; over several it is the average daily total.
+      Average of the daily totals over the dates selected.
     expression:
       sql: SUM(asset_daily.market_cap_usd) FILTER (WHERE assets.is_derivative_claim = FALSE) / NULLIF(COUNT(DISTINCT
         asset_daily.date), 0)
     datatype: Decimal
     ai_context:
-      synonyms: [total crypto market cap, adjusted market cap]
+      synonyms: [average total crypto market cap]
+      over_time: average
     extended_metadata:
       desired_direction: neutral
 
   - name: stablecoin_market_cap
-    description: Market capitalisation of stablecoins only. On one date this is the total; over several it is
-      the average daily total.
+    description: 'Market capitalisation of stablecoins only. Value at the end of the period: the last date with
+      data.'
+    expression:
+      sql: CASE WHEN COUNT(DISTINCT asset_daily.date) <= 1 THEN SUM(asset_daily.market_cap_usd) FILTER (WHERE
+        assets.asset_class = 'STABLECOIN') END
+    datatype: Decimal
+    ai_context:
+      synonyms: [stablecoin supply]
+      over_time: period_end
+    extended_metadata:
+      desired_direction: neutral
+
+  - name: avg_stablecoin_market_cap
+    description: Market capitalisation of stablecoins only. Average of the daily totals over the dates selected.
     expression:
       sql: SUM(asset_daily.market_cap_usd) FILTER (WHERE assets.asset_class = 'STABLECOIN') / NULLIF(COUNT(DISTINCT
         asset_daily.date), 0)
     datatype: Decimal
     ai_context:
-      synonyms: [stablecoin supply]
+      synonyms: [average stablecoin supply]
+      over_time: average
     extended_metadata:
       desired_direction: neutral
 
@@ -983,6 +1023,7 @@ metrics:
     datatype: Decimal
     ai_context:
       synonyms: [trading volume]
+      over_time: sum
     extended_metadata:
       desired_direction: higher_is_better
 
@@ -993,6 +1034,7 @@ metrics:
     datatype: Decimal
     ai_context:
       synonyms: [volume to market cap]
+      over_time: average
     extended_metadata:
       desired_direction: neutral
 
@@ -1004,30 +1046,55 @@ metrics:
     datatype: Decimal
     ai_context:
       synonyms: [worst depeg, peg stability]
+      over_time: maximum
     extended_metadata:
       desired_direction: lower_is_better
 
   - name: supply_on_chain
-    description: US dollar value of tokens issued on blockchains. On one date this is the total; over several
-      it is the average daily total.
+    description: 'US dollar value of tokens issued on blockchains. Value at the end of the period: the last date
+      with data.'
+    expression:
+      sql: CASE WHEN COUNT(DISTINCT deployment_daily.date) <= 1 THEN SUM(deployment_daily.supply_usd) END
+    datatype: Decimal
+    ai_context:
+      synonyms: [tokens by chain, issuance by chain]
+      instructions: Group by blockchains.chain_name for the split by blockchain.
+      over_time: period_end
+    extended_metadata:
+      desired_direction: neutral
+
+  - name: avg_supply_on_chain
+    description: US dollar value of tokens issued on blockchains. Average of the daily totals over the dates selected.
     expression:
       sql: SUM(deployment_daily.supply_usd) / NULLIF(COUNT(DISTINCT deployment_daily.date), 0)
     datatype: Decimal
     ai_context:
-      synonyms: [tokens by chain, issuance by chain]
-      instructions: Group by token_deployments.chain_id for the split by blockchain.
+      synonyms: [average tokens by chain]
+      over_time: average
     extended_metadata:
       desired_direction: neutral
 
   - name: tvl
-    description: Total value locked in protocols in US dollars. On one date this is the total; over several it
-      is the average daily total.
+    description: 'Total value locked in protocols in US dollars. Value at the end of the period: the last date
+      with data.'
     expression:
-      sql: SUM(protocol_daily.tvl_usd) / NULLIF(COUNT(DISTINCT protocol_daily.date), 0)
+      sql: CASE WHEN COUNT(DISTINCT protocol_daily.date) <= 1 THEN SUM(protocol_daily.tvl_usd) END
     datatype: Decimal
     ai_context:
       synonyms: [total value locked]
       instructions: The same capital can be counted in more than one protocol. Say so when totalling across protocols.
+      over_time: period_end
+    extended_metadata:
+      desired_direction: higher_is_better
+
+  - name: avg_tvl
+    description: Total value locked in protocols in US dollars. Average of the daily totals over the dates selected.
+    expression:
+      sql: SUM(protocol_daily.tvl_usd) / NULLIF(COUNT(DISTINCT protocol_daily.date), 0)
+    datatype: Decimal
+    ai_context:
+      synonyms: [average total value locked]
+      over_time: average
     extended_metadata:
       desired_direction: higher_is_better
 
@@ -1038,6 +1105,7 @@ metrics:
     datatype: Decimal
     ai_context:
       synonyms: [DEX volume]
+      over_time: sum
     extended_metadata:
       desired_direction: higher_is_better
 
@@ -1048,17 +1116,19 @@ metrics:
     datatype: Decimal
     ai_context:
       synonyms: [fees, gross revenue]
+      over_time: sum
     extended_metadata:
       desired_direction: higher_is_better
 
   - name: protocol_revenue
-    description: Part of total revenue the protocol keeps.
+    description: Part of total revenue the protocol keeps, added up over the dates selected.
     expression:
       sql: SUM(protocol_daily.protocol_revenue_usd)
     datatype: Decimal
     ai_context:
       synonyms: [net revenue]
       instructions: Not the same as total_revenue. If a user just says revenue, state which one is used.
+      over_time: sum
     extended_metadata:
       desired_direction: higher_is_better
 
@@ -1069,6 +1139,7 @@ metrics:
     datatype: Decimal
     ai_context:
       synonyms: [protocol margin]
+      over_time: average
     extended_metadata:
       desired_direction: neutral
 
@@ -1079,16 +1150,19 @@ metrics:
     datatype: Decimal
     ai_context:
       synonyms: [revenue run rate]
+      over_time: average
     extended_metadata:
       desired_direction: higher_is_better
 
   - name: lending_utilisation
-    description: Outstanding loans as a share of outstanding deposits, as a fraction.
+    description: Outstanding loans as a share of outstanding deposits, as a fraction. Over several dates, days
+      with larger balances count for more.
     expression:
       sql: SUM(protocol_daily.borrows_usd) / NULLIF(SUM(protocol_daily.deposits_usd), 0)
     datatype: Decimal
     ai_context:
       synonyms: [utilization]
+      over_time: average
     extended_metadata:
       desired_direction: neutral
 
@@ -1100,17 +1174,29 @@ metrics:
     ai_context:
       synonyms: [DAU, daily active users]
       instructions: Never describe this as a number of people or of unique users over a period.
+      over_time: average
     extended_metadata:
       desired_direction: higher_is_better
 
   - name: pool_tvl
-    description: Value locked in pools in US dollars. On one date this is the total; over several it is the average
-      daily total.
+    description: 'Value locked in pools in US dollars. Value at the end of the period: the last date with data.'
+    expression:
+      sql: CASE WHEN COUNT(DISTINCT pool_daily.date) <= 1 THEN SUM(pool_daily.tvl_usd) END
+    datatype: Decimal
+    ai_context:
+      synonyms: [pool liquidity]
+      over_time: period_end
+    extended_metadata:
+      desired_direction: higher_is_better
+
+  - name: avg_pool_tvl
+    description: Value locked in pools in US dollars. Average of the daily totals over the dates selected.
     expression:
       sql: SUM(pool_daily.tvl_usd) / NULLIF(COUNT(DISTINCT pool_daily.date), 0)
     datatype: Decimal
     ai_context:
-      synonyms: [pool liquidity]
+      synonyms: [average pool liquidity]
+      over_time: average
     extended_metadata:
       desired_direction: higher_is_better
 
@@ -1122,27 +1208,42 @@ metrics:
     datatype: Decimal
     ai_context:
       synonyms: [pool yield, fee APR]
+      over_time: average
     extended_metadata:
       desired_direction: higher_is_better
 
   - name: fund_aum
-    description: Assets of tokenized funds in US dollars. On one date this is the total; over several it is the
-      average daily total.
+    description: 'Assets of tokenized funds in US dollars. Value at the end of the period: the last date with
+      data.'
+    expression:
+      sql: CASE WHEN COUNT(DISTINCT fund_daily.date) <= 1 THEN SUM(fund_daily.aum_usd) END
+    datatype: Decimal
+    ai_context:
+      synonyms: [assets under management]
+      over_time: period_end
+    extended_metadata:
+      desired_direction: higher_is_better
+
+  - name: avg_fund_aum
+    description: Assets of tokenized funds in US dollars. Average of the daily totals over the dates selected.
     expression:
       sql: SUM(fund_daily.aum_usd) / NULLIF(COUNT(DISTINCT fund_daily.date), 0)
     datatype: Decimal
     ai_context:
-      synonyms: [assets under management]
+      synonyms: [average assets under management]
+      over_time: average
     extended_metadata:
       desired_direction: higher_is_better
 
   - name: fund_tokenized_share
-    description: Share of fund assets held as tokens, as a fraction.
+    description: Share of fund assets held as tokens, as a fraction. Over several dates, days with larger balances
+      count for more.
     expression:
       sql: SUM(fund_daily.tokenized_aum_usd) / NULLIF(SUM(fund_daily.aum_usd), 0)
     datatype: Decimal
     ai_context:
       synonyms: [on-chain share]
+      over_time: average
     extended_metadata:
       desired_direction: neutral
 
@@ -1153,16 +1254,19 @@ metrics:
     datatype: Decimal
     ai_context:
       synonyms: [net subscriptions, net flows]
+      over_time: sum
     extended_metadata:
       desired_direction: higher_is_better
 
   - name: fund_net_yield
-    description: Seven-day net yield weighted by fund assets, as a fraction.
+    description: Seven-day net yield weighted by fund assets, as a fraction. Over several dates, days with larger
+      balances count for more.
     expression:
       sql: SUM(fund_daily.net_yield_7d * fund_daily.aum_usd) / NULLIF(SUM(fund_daily.aum_usd), 0)
     datatype: Decimal
     ai_context:
       synonyms: [seven-day yield]
+      over_time: average
     extended_metadata:
       desired_direction: higher_is_better
 
@@ -1173,6 +1277,7 @@ metrics:
     datatype: Decimal
     ai_context:
       synonyms: [hack losses]
+      over_time: sum
     extended_metadata:
       desired_direction: lower_is_better
 
@@ -1183,5 +1288,6 @@ metrics:
     datatype: Integer
     ai_context:
       synonyms: [number of hacks]
+      over_time: sum
     extended_metadata:
       desired_direction: lower_is_better
