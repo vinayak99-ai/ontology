@@ -1,0 +1,1038 @@
+# Digital assets ontology, in Apache Ossie ontology format.
+# iri = same concept in a public vocabulary. skos:closeMatch = similar, not identical.
+# See ATTRIBUTION.md for sources.
+
+version: 0.3.0.dev0
+name: digital_assets
+description: Digital assets, the blockchains and protocols they run on, tokenized funds and their service providers.
+ai_context:
+  instructions: Use this to learn what a term means and how things relate, then use digital_assets.semantic_model.yaml
+    for tables and metrics. Subtypes such as Stablecoin are derived from classification values, so filter on those
+    values. Wrapped, bridged and liquid staking assets are claims on another asset; do not add them to their underlying.
+prefixes:
+  fibo-own: https://spec.edmcouncil.org/fibo/ontology/FND/OwnershipAndControl/Ownership/
+  fibo-cur: https://spec.edmcouncil.org/fibo/ontology/FND/Accounting/CurrencyAmount/
+  fibo-fi: https://spec.edmcouncil.org/fibo/ontology/FBC/FinancialInstruments/FinancialInstruments/
+  fibo-fund: https://spec.edmcouncil.org/fibo/ontology/SEC/Funds/Funds/
+  cmns-org: https://www.omg.org/spec/Commons/Organizations/
+  tok: http://purl.org/token-ontology.owl#
+  defi: urn:absolute:purl.org/DeFiApplications.owl#
+  ethon: http://ethon.consensys.net/
+  erc20: http://ethon.consensys.net/ERC20/
+  skos: http://www.w3.org/2004/02/skos/core#
+  dct: http://purl.org/dc/terms/
+concepts:
+
+  # ---- Value types: assets ---------------------------------------------------
+
+  - name: AssetId
+    type: ValueType
+    description: Stable internal identifier of a digital asset. The only safe key to join on; ticker symbols are
+      not unique.
+    extends: [String]
+    annotations:
+      dct:source: Vizanix-Team/Atlas
+
+  - name: AssetSymbol
+    type: ValueType
+    description: Display ticker. Two different assets may share one, so never join on it.
+    extends: [String]
+    annotations:
+      skos:closeMatch: ['tok:Symbol']
+      dct:source: Vizanix-Team/Atlas
+
+  - name: AssetName
+    type: ValueType
+    description: Full name of a digital asset.
+    extends: [String]
+    annotations:
+      skos:closeMatch: ['tok:Name']
+
+  - name: DtiCode
+    type: ValueType
+    description: Digital Token Identifier code assigned under ISO 24165.
+    extends: [String]
+    annotations:
+      skos:closeMatch: ['fibo-own:DigitalTokenIdentifier']
+
+  - name: AssetClass
+    type: ValueType
+    description: 'Primary economic class of an asset. Each asset has exactly one; secondary uses are not modelled.
+      NATIVE_COIN: built into a blockchain and used to pay its fees. STABLECOIN: designed to hold a stable value
+      against a reference. TOKENIZED_FUND: represents a share or unit of an investment fund. SECURITY_TOKEN: represents
+      another regulated security such as equity or debt. GOVERNANCE: carries voting rights over a protocol. UTILITY:
+      gives access to a product or service. WRAPPED: redeemable claim on another digital asset, including bridged
+      versions. LIQUID_STAKING: receipt for a staked asset. LP_TOKEN: receipt for a position in a liquidity pool.
+      OTHER: none of the above.'
+    extends: [String]
+    requires:
+      - AssetClass == 'NATIVE_COIN' OR AssetClass == 'STABLECOIN' OR AssetClass == 'TOKENIZED_FUND' OR AssetClass
+        == 'SECURITY_TOKEN' OR AssetClass == 'GOVERNANCE' OR AssetClass == 'UTILITY' OR AssetClass == 'WRAPPED'
+        OR AssetClass == 'LIQUID_STAKING' OR AssetClass == 'LP_TOKEN' OR AssetClass == 'OTHER'
+
+  - name: PegMechanism
+    type: ValueType
+    description: 'How a stablecoin is designed to keep its value. FIAT_BACKED: cash and cash-like reserves. CRYPTO_BACKED:
+      digital asset collateral. ASSET_BACKED: other off-chain assets such as gold. ALGORITHMIC: supply rules rather
+      than full collateral.'
+    extends: [String]
+    requires:
+      - PegMechanism == 'FIAT_BACKED' OR PegMechanism == 'CRYPTO_BACKED' OR PegMechanism == 'ASSET_BACKED' OR
+        PegMechanism == 'ALGORITHMIC'
+    annotations:
+      dct:source: rpi-scales/DeFi-Ontology
+
+  - name: SupplyPolicy
+    type: ValueType
+    description: 'How total supply is designed to change. FIXED: capped or static. INFLATIONARY: designed to grow.
+      DEFLATIONARY: designed to shrink. ELASTIC: minted and redeemed on demand.'
+    extends: [String]
+    requires:
+      - SupplyPolicy == 'FIXED' OR SupplyPolicy == 'INFLATIONARY' OR SupplyPolicy == 'DEFLATIONARY' OR SupplyPolicy
+        == 'ELASTIC'
+    annotations:
+      dct:source: rpi-scales/DeFi-Ontology
+
+  - name: CurrencyCode
+    type: ValueType
+    description: 'Reference unit for a peg: an ISO 4217 code such as USD, or XAU for gold.'
+    extends: [String]
+    annotations:
+      skos:closeMatch: ['fibo-cur:Currency']
+
+  # ---- Value types: blockchains ----------------------------------------------
+
+  - name: ChainId
+    type: ValueType
+    description: Stable slug of a blockchain.
+    extends: [String]
+
+  - name: ChainName
+    type: ValueType
+    description: Display name of a blockchain.
+    extends: [String]
+
+  - name: ChainLayer
+    type: ValueType
+    description: 'Where a blockchain sits in the settlement stack. L1: settles its own transactions. L2: settles
+      on another blockchain.'
+    extends: [String]
+    requires:
+      - ChainLayer == 'L1' OR ChainLayer == 'L2'
+
+  - name: ConsensusMechanism
+    type: ValueType
+    description: 'How a blockchain agrees on its state. PROOF_OF_WORK: mining. PROOF_OF_STAKE: staked validators,
+      delegated or not. PROOF_OF_AUTHORITY: approved validators. ROLLUP: inherits security from its settlement
+      layer. OTHER: any other method.'
+    extends: [String]
+    requires:
+      - ConsensusMechanism == 'PROOF_OF_WORK' OR ConsensusMechanism == 'PROOF_OF_STAKE' OR ConsensusMechanism
+        == 'PROOF_OF_AUTHORITY' OR ConsensusMechanism == 'ROLLUP' OR ConsensusMechanism == 'OTHER'
+    annotations:
+      skos:closeMatch: ['tok:ProofType']
+
+  - name: ContractAddress
+    type: ValueType
+    description: Address, mint or issuer reference of a token on one blockchain.
+    extends: [String]
+    annotations:
+      skos:closeMatch: ['tok:SmartContractAddress']
+      dct:source: Consensys/EthOn
+
+  - name: TokenStandard
+    type: ValueType
+    description: Technical standard a deployment follows, such as ERC-20, ERC-721, ERC-1155, ERC-4626 or SPL.
+    extends: [String]
+    annotations:
+      dct:source: rpi-scales/DeFi-Ontology
+
+  # ---- Value types: legal entities -------------------------------------------
+
+  - name: EntityId
+    type: ValueType
+    description: Stable internal identifier of a legal entity.
+    extends: [String]
+
+  - name: EntityName
+    type: ValueType
+    description: Registered or commonly used name of a legal entity.
+    extends: [String]
+
+  - name: LeiCode
+    type: ValueType
+    description: Legal Entity Identifier (ISO 17442).
+    extends: [String]
+
+  - name: JurisdictionCode
+    type: ValueType
+    description: Country of registration as an ISO 3166-1 alpha-2 code.
+    extends: [String]
+
+  # ---- Value types: protocols and pools --------------------------------------
+
+  - name: ProtocolId
+    type: ValueType
+    description: Slug of a protocol including its version, for example name-v3.
+    extends: [String]
+    annotations:
+      dct:source: messari/subgraphs
+
+  - name: ProtocolName
+    type: ValueType
+    description: Display name of a protocol including its version.
+    extends: [String]
+    annotations:
+      dct:source: messari/subgraphs
+
+  - name: ProtocolType
+    type: ValueType
+    description: 'Main business of a protocol. EXCHANGE: decentralized exchange for spot trading. LENDING: lending
+      and borrowing. YIELD: yield aggregation or vaults. BRIDGE: moves assets between blockchains. DERIVATIVES:
+      options or perpetual futures. LIQUID_STAKING: issues receipts for staked assets. ORACLE: supplies external
+      data on-chain. GENERIC: anything else.'
+    extends: [String]
+    requires:
+      - ProtocolType == 'EXCHANGE' OR ProtocolType == 'LENDING' OR ProtocolType == 'YIELD' OR ProtocolType ==
+        'BRIDGE' OR ProtocolType == 'DERIVATIVES' OR ProtocolType == 'LIQUID_STAKING' OR ProtocolType == 'ORACLE'
+        OR ProtocolType == 'GENERIC'
+    annotations:
+      dct:source: messari/subgraphs (EXCHANGE, LENDING, YIELD, BRIDGE, GENERIC); others added here
+
+  - name: PermissionType
+    type: ValueType
+    description: 'Who may use a protocol. PERMISSIONLESS: open to any account. PERMISSIONED: identity checks required.
+      WHITELIST_ONLY: approved accounts only.'
+    extends: [String]
+    requires:
+      - PermissionType == 'PERMISSIONLESS' OR PermissionType == 'PERMISSIONED' OR PermissionType == 'WHITELIST_ONLY'
+    annotations:
+      dct:source: messari/subgraphs
+
+  - name: PoolId
+    type: ValueType
+    description: Stable identifier of a pool or market inside a protocol.
+    extends: [String]
+    annotations:
+      dct:source: messari/subgraphs
+
+  - name: PoolType
+    type: ValueType
+    description: 'Kind of pool. LIQUIDITY: trading liquidity on an exchange. LENDING: a lending market. VAULT:
+      a managed yield strategy.'
+    extends: [String]
+    requires:
+      - PoolType == 'LIQUIDITY' OR PoolType == 'LENDING' OR PoolType == 'VAULT'
+    annotations:
+      dct:source: messari/subgraphs
+
+  # ---- Value types: tokenized funds ------------------------------------------
+
+  - name: FundId
+    type: ValueType
+    description: Stable internal identifier of a fund.
+    extends: [String]
+
+  - name: FundName
+    type: ValueType
+    description: Legal or marketed name of a fund.
+    extends: [String]
+
+  - name: FundRegime
+    type: ValueType
+    description: 'Regulatory basis of a fund under the US Investment Company Act of 1940, or outside it. REGISTERED_40_ACT:
+      registered investment company. PRIVATE_3C7: private fund relying on section 3(c)(7). PRIVATE_3C1: private
+      fund relying on section 3(c)(1). NON_US: organised and offered outside the US regime. OTHER: not classified.'
+    extends: [String]
+    requires:
+      - FundRegime == 'REGISTERED_40_ACT' OR FundRegime == 'PRIVATE_3C7' OR FundRegime == 'PRIVATE_3C1' OR FundRegime
+        == 'NON_US' OR FundRegime == 'OTHER'
+    annotations:
+      dct:source: vinayak99-ai/tawork
+
+  - name: EligibleInvestor
+    type: ValueType
+    description: 'Broadest class of investor allowed to buy. RETAIL: any investor. ACCREDITED_INVESTOR: Regulation
+      D accredited investors. QUALIFIED_PURCHASER: Investment Company Act qualified purchasers. INSTITUTIONAL:
+      institutions only.'
+    extends: [String]
+    requires:
+      - EligibleInvestor == 'RETAIL' OR EligibleInvestor == 'ACCREDITED_INVESTOR' OR EligibleInvestor == 'QUALIFIED_PURCHASER'
+        OR EligibleInvestor == 'INSTITUTIONAL'
+    annotations:
+      dct:source: vinayak99-ai/tawork
+
+  - name: LedgerRole
+    type: ValueType
+    description: 'Legal weight of the blockchain in the official shareholder record. PRIMARY: the blockchain is
+      treated as the primary ledger. INTEGRATED: blockchain and book-entry together form one official record.
+      SECONDARY: book-entry is authoritative and the blockchain is a copy. UNDISCLOSED: not stated publicly.'
+    extends: [String]
+    requires:
+      - LedgerRole == 'PRIMARY' OR LedgerRole == 'INTEGRATED' OR LedgerRole == 'SECONDARY' OR LedgerRole == 'UNDISCLOSED'
+    annotations:
+      dct:source: vinayak99-ai/tawork
+
+  # ---- Value types: security incidents ---------------------------------------
+
+  - name: IncidentId
+    type: ValueType
+    description: Stable identifier of a security incident.
+    extends: [String]
+
+  - name: AttackVector
+    type: ValueType
+    description: 'Main technique behind a security incident. SMART_CONTRACT_BUG: coding or logic error, including
+      reentrancy. FLASH_LOAN: uncollateralised loan used within one transaction. PRICE_MANIPULATION: oracle or
+      market price distorted. TRANSACTION_ORDERING: front-running or sandwiching. GOVERNANCE: voting control abused.
+      KEY_COMPROMISE: private keys stolen or misused. OTHER: any other technique.'
+    extends: [String]
+    requires:
+      - AttackVector == 'SMART_CONTRACT_BUG' OR AttackVector == 'FLASH_LOAN' OR AttackVector == 'PRICE_MANIPULATION'
+        OR AttackVector == 'TRANSACTION_ORDERING' OR AttackVector == 'GOVERNANCE' OR AttackVector == 'KEY_COMPROMISE'
+        OR AttackVector == 'OTHER'
+    annotations:
+      skos:closeMatch: ['defi:DeFi_Vulnerability']
+      dct:source: rpi-scales/DeFi-Ontology; KEY_COMPROMISE and OTHER added here
+
+  # ---- Value types: measures -------------------------------------------------
+
+  - name: UsdAmount
+    type: ValueType
+    description: Amount in US dollars.
+    extends: [Decimal]
+
+  - name: UsdPrice
+    type: ValueType
+    description: Price of one unit in US dollars.
+    extends: [Decimal]
+    requires:
+      - UsdPrice >= 0
+
+  - name: TokenQuantity
+    type: ValueType
+    description: Quantity in whole units, already adjusted for the token's decimals.
+    extends: [Decimal]
+    requires:
+      - TokenQuantity >= 0
+
+  - name: AnnualRate
+    type: ValueType
+    description: 'Annualised rate as a fraction: 0.05 means 5 percent.'
+    extends: [Decimal]
+
+  - name: AccountCount
+    type: ValueType
+    description: Number of blockchain accounts. One person can hold several, so this is not a count of people.
+    extends: [Integer]
+    requires:
+      - AccountCount >= 0
+
+  # ---- Entities --------------------------------------------------------------
+
+  - name: LegalEntity
+    type: EntityType
+    description: Organisation that can hold rights and obligations. Issuer, transfer agent, custodian, administrator
+      and manager are roles it plays, modelled as relationships rather than subtypes.
+    iri: cmns-org:LegalEntity
+    identify_by: [entity_id]
+    relationships:
+      - name: entity_id
+        roles:
+          - concept: EntityId
+        multiplicity: OneToOne
+        verbalizes:
+          - '{LegalEntity} is identified by {EntityId}'
+      - name: name
+        roles:
+          - concept: EntityName
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{LegalEntity} is named {EntityName}'
+      - name: lei
+        roles:
+          - concept: LeiCode
+        multiplicity: OneToOne
+        verbalizes:
+          - '{LegalEntity} has LEI {LeiCode}'
+      - name: registered_in
+        roles:
+          - concept: JurisdictionCode
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{LegalEntity} is registered in {JurisdictionCode}'
+
+  - name: Blockchain
+    type: EntityType
+    description: Distributed ledger on which assets and protocols run.
+    iri: ethon:Blockchain
+    identify_by: [chain_id]
+    relationships:
+      - name: chain_id
+        roles:
+          - concept: ChainId
+        multiplicity: OneToOne
+        verbalizes:
+          - '{Blockchain} is identified by {ChainId}'
+      - name: name
+        roles:
+          - concept: ChainName
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{Blockchain} is named {ChainName}'
+      - name: layer
+        roles:
+          - concept: ChainLayer
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{Blockchain} is a {ChainLayer} blockchain'
+      - name: consensus
+        roles:
+          - concept: ConsensusMechanism
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{Blockchain} uses {ConsensusMechanism}'
+      - name: settles_on
+        roles:
+          - concept: Blockchain
+            name: settlement_layer
+        multiplicity: ManyToOne
+        requires:
+          - Blockchain <> settlement_layer
+        verbalizes:
+          - '{Blockchain} settles on {Blockchain:settlement_layer}'
+          - '{Blockchain:settlement_layer} secures {Blockchain}'
+      - name: fee_asset
+        description: Asset used to pay transaction fees. Several blockchains can share one.
+        roles:
+          - concept: DigitalAsset
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{Blockchain} charges fees in {DigitalAsset}'
+          - '{DigitalAsset} pays fees on {Blockchain}'
+
+  - name: Layer2Blockchain
+    type: EntityType
+    description: Blockchain that settles on another blockchain.
+    extends: [Blockchain]
+    derived_by:
+      - Blockchain.layer == 'L2'
+    requires:
+      - Layer2Blockchain.settles_on
+
+  - name: DigitalAsset
+    type: EntityType
+    description: Asset that exists in digital form, or digitally represents another asset. One economic asset
+      is one DigitalAsset, however many blockchains it is deployed on.
+    iri: fibo-own:DigitalAsset
+    identify_by: [asset_id]
+    relationships:
+      - name: asset_id
+        roles:
+          - concept: AssetId
+        multiplicity: OneToOne
+        verbalizes:
+          - '{DigitalAsset} is identified by {AssetId}'
+      - name: symbol
+        roles:
+          - concept: AssetSymbol
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{DigitalAsset} trades as {AssetSymbol}'
+      - name: name
+        roles:
+          - concept: AssetName
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{DigitalAsset} is named {AssetName}'
+      - name: dti
+        roles:
+          - concept: DtiCode
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{DigitalAsset} has digital token identifier {DtiCode}'
+      - name: asset_class
+        roles:
+          - concept: AssetClass
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{DigitalAsset} is classified as {AssetClass}'
+      - name: supply_policy
+        roles:
+          - concept: SupplyPolicy
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{DigitalAsset} has {SupplyPolicy} supply'
+      - name: issued_by
+        description: Legal issuer. Absent for assets with no issuer, such as most native coins.
+        roles:
+          - concept: LegalEntity
+            name: issuer
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{DigitalAsset} is issued by {LegalEntity:issuer}'
+          - '{LegalEntity:issuer} issues {DigitalAsset}'
+      - name: pegged_to
+        description: A design intention, not an observed price.
+        roles:
+          - concept: CurrencyCode
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{DigitalAsset} is designed to track {CurrencyCode}'
+        annotations:
+          dct:source: Vizanix-Team/Atlas
+      - name: peg_mechanism
+        roles:
+          - concept: PegMechanism
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{DigitalAsset} holds its peg by being {PegMechanism}'
+      - name: share_of
+        description: One fund can have several tokens, for example one per share class.
+        roles:
+          - concept: TokenizedFund
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{DigitalAsset} represents shares of {TokenizedFund}'
+          - '{TokenizedFund} is represented by {DigitalAsset}'
+      - name: wraps
+        roles:
+          - concept: DigitalAsset
+            name: underlying
+        multiplicity: ManyToOne
+        requires:
+          - DigitalAsset <> underlying
+        verbalizes:
+          - '{DigitalAsset} is a wrapped form of {DigitalAsset:underlying}'
+        annotations:
+          dct:source: Vizanix-Team/Atlas
+      - name: bridged_from
+        roles:
+          - concept: DigitalAsset
+            name: underlying
+        multiplicity: ManyToOne
+        requires:
+          - DigitalAsset <> underlying
+        verbalizes:
+          - '{DigitalAsset} is a bridged form of {DigitalAsset:underlying}'
+        annotations:
+          dct:source: Vizanix-Team/Atlas
+      - name: staking_receipt_for
+        roles:
+          - concept: DigitalAsset
+            name: underlying
+        multiplicity: ManyToOne
+        requires:
+          - DigitalAsset <> underlying
+        verbalizes:
+          - '{DigitalAsset} is a staking receipt for {DigitalAsset:underlying}'
+      - name: price_on
+        roles:
+          - concept: Date
+          - concept: UsdPrice
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{DigitalAsset} closed on {Date} at {UsdPrice}'
+      - name: circulating_supply_on
+        roles:
+          - concept: Date
+          - concept: TokenQuantity
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{DigitalAsset} had a circulating supply on {Date} of {TokenQuantity}'
+      - name: volume_on
+        roles:
+          - concept: Date
+          - concept: UsdAmount
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{DigitalAsset} traded on {Date} in a total amount of {UsdAmount}'
+
+  # ---- Asset subtypes (derived from asset_class) -----------------------------
+
+  - name: NativeCoin
+    type: EntityType
+    description: Asset built into a blockchain and used to pay its fees.
+    iri: tok:Coin
+    extends: [DigitalAsset]
+    derived_by:
+      - DigitalAsset.asset_class == 'NATIVE_COIN'
+
+  - name: Stablecoin
+    type: EntityType
+    description: Asset designed to hold a stable value against a reference.
+    iri: tok:StableCoin
+    extends: [DigitalAsset]
+    derived_by:
+      - DigitalAsset.asset_class == 'STABLECOIN'
+    requires:
+      - Stablecoin.pegged_to
+      - Stablecoin.peg_mechanism
+
+  - name: TokenizedFundShare
+    type: EntityType
+    description: Asset representing a share or unit of a fund. It is a security, so it is kept apart from stablecoins
+      even when its price stays near one dollar.
+    extends: [DigitalAsset]
+    derived_by:
+      - DigitalAsset.asset_class == 'TOKENIZED_FUND'
+    requires:
+      - TokenizedFundShare.share_of
+    annotations:
+      skos:closeMatch: ['fibo-fund:FundUnit']
+      dct:source: vinayak99-ai/tawork
+
+  - name: SecurityToken
+    type: EntityType
+    description: Asset representing a regulated security other than a fund share.
+    extends: [DigitalAsset]
+    derived_by:
+      - DigitalAsset.asset_class == 'SECURITY_TOKEN'
+    annotations:
+      skos:closeMatch: ['tok:Security', 'fibo-fi:Security']
+
+  - name: GovernanceToken
+    type: EntityType
+    description: Asset carrying voting rights over a protocol.
+    iri: tok:Governance
+    extends: [DigitalAsset]
+    derived_by:
+      - DigitalAsset.asset_class == 'GOVERNANCE'
+
+  - name: UtilityToken
+    type: EntityType
+    description: Asset giving access to a product or service.
+    iri: tok:Utility
+    extends: [DigitalAsset]
+    derived_by:
+      - DigitalAsset.asset_class == 'UTILITY'
+
+  - name: WrappedAsset
+    type: EntityType
+    description: Redeemable claim on another digital asset. Counting it together with its underlying double counts
+      value.
+    extends: [DigitalAsset]
+    derived_by:
+      - DigitalAsset.asset_class == 'WRAPPED'
+    requires:
+      - WrappedAsset.wraps OR WrappedAsset.bridged_from
+    annotations:
+      dct:source: Vizanix-Team/Atlas
+
+  - name: LiquidStakingToken
+    type: EntityType
+    description: Receipt for a staked asset. Counting it together with its underlying double counts value.
+    extends: [DigitalAsset]
+    derived_by:
+      - DigitalAsset.asset_class == 'LIQUID_STAKING'
+    requires:
+      - LiquidStakingToken.staking_receipt_for
+
+  # ---- Stablecoin subtypes (derived from peg_mechanism) ----------------------
+
+  - name: FiatBackedStablecoin
+    type: EntityType
+    description: Stablecoin whose peg mechanism is FIAT_BACKED.
+    iri: tok:Fiat-collateralized
+    extends: [Stablecoin]
+    derived_by:
+      - Stablecoin.peg_mechanism == 'FIAT_BACKED'
+
+  - name: CryptoBackedStablecoin
+    type: EntityType
+    description: Stablecoin whose peg mechanism is CRYPTO_BACKED.
+    iri: tok:Crypto-collateralized
+    extends: [Stablecoin]
+    derived_by:
+      - Stablecoin.peg_mechanism == 'CRYPTO_BACKED'
+
+  - name: AssetBackedStablecoin
+    type: EntityType
+    description: Stablecoin whose peg mechanism is ASSET_BACKED.
+    iri: tok:Asset-collateralized
+    extends: [Stablecoin]
+    derived_by:
+      - Stablecoin.peg_mechanism == 'ASSET_BACKED'
+
+  - name: AlgorithmicStablecoin
+    type: EntityType
+    description: Stablecoin whose peg mechanism is ALGORITHMIC.
+    iri: tok:Algorithmic
+    extends: [Stablecoin]
+    derived_by:
+      - Stablecoin.peg_mechanism == 'ALGORITHMIC'
+
+  # ---- Deployments -----------------------------------------------------------
+
+  - name: TokenDeployment
+    type: EntityType
+    description: One asset as it exists on one blockchain. Supply is tracked here per blockchain.
+    identify_by: [blockchain, contract_address]
+    requires:
+      - TokenDeployment.blockchain
+      - TokenDeployment.contract_address
+      - TokenDeployment.asset
+    relationships:
+      - name: blockchain
+        roles:
+          - concept: Blockchain
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{TokenDeployment} lives on {Blockchain}'
+      - name: contract_address
+        roles:
+          - concept: ContractAddress
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{TokenDeployment} has address {ContractAddress}'
+      - name: asset
+        roles:
+          - concept: DigitalAsset
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{TokenDeployment} is a deployment of {DigitalAsset}'
+          - '{DigitalAsset} is deployed as {TokenDeployment}'
+      - name: token_standard
+        roles:
+          - concept: TokenStandard
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{TokenDeployment} follows {TokenStandard}'
+      - name: supply_on
+        roles:
+          - concept: Date
+          - concept: TokenQuantity
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{TokenDeployment} had a supply on {Date} of {TokenQuantity}'
+    annotations:
+      skos:closeMatch: ['ethon:ContractAccount', 'erc20:ERC20Token']
+
+  # ---- Protocols and pools ---------------------------------------------------
+
+  - name: Protocol
+    type: EntityType
+    description: Application made of smart contracts that offers a financial or data service. Each major version
+      is a separate protocol.
+    identify_by: [protocol_id]
+    relationships:
+      - name: protocol_id
+        roles:
+          - concept: ProtocolId
+        multiplicity: OneToOne
+        verbalizes:
+          - '{Protocol} is identified by {ProtocolId}'
+      - name: name
+        roles:
+          - concept: ProtocolName
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{Protocol} is named {ProtocolName}'
+      - name: protocol_type
+        roles:
+          - concept: ProtocolType
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{Protocol} is of type {ProtocolType}'
+      - name: permission_type
+        roles:
+          - concept: PermissionType
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{Protocol} is {PermissionType}'
+      - name: deployed_on
+        roles:
+          - concept: Blockchain
+        verbalizes:
+          - '{Protocol} runs on {Blockchain}'
+          - '{Blockchain} hosts {Protocol}'
+      - name: governed_by_token
+        roles:
+          - concept: DigitalAsset
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{Protocol} is governed by holders of {DigitalAsset}'
+          - '{DigitalAsset} governs {Protocol}'
+      - name: value_locked_on
+        roles:
+          - concept: Date
+          - concept: UsdAmount
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{Protocol} held deposits on {Date} worth {UsdAmount}'
+        annotations:
+          dct:source: messari/subgraphs
+      - name: total_revenue_on
+        roles:
+          - concept: Date
+          - concept: UsdAmount
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{Protocol} generated total revenue on {Date} of {UsdAmount}'
+        annotations:
+          dct:source: messari/subgraphs
+      - name: protocol_revenue_on
+        roles:
+          - concept: Date
+          - concept: UsdAmount
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{Protocol} kept revenue on {Date} of {UsdAmount}'
+        annotations:
+          dct:source: messari/subgraphs
+      - name: active_accounts_on
+        roles:
+          - concept: Date
+          - concept: AccountCount
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{Protocol} was used on {Date} by {AccountCount}'
+        annotations:
+          dct:source: messari/subgraphs
+    annotations:
+      skos:closeMatch: ['defi:DeFiApplication']
+
+  - name: DecentralizedExchange
+    type: EntityType
+    description: Protocol for spot trading without a central operator.
+    iri: defi:Decentralized_Exchange
+    extends: [Protocol]
+    derived_by:
+      - Protocol.protocol_type == 'EXCHANGE'
+
+  - name: LendingProtocol
+    type: EntityType
+    description: Protocol for lending and borrowing.
+    iri: defi:MoneyMarket
+    extends: [Protocol]
+    derived_by:
+      - Protocol.protocol_type == 'LENDING'
+
+  - name: YieldProtocol
+    type: EntityType
+    description: Protocol that runs yield strategies for depositors.
+    extends: [Protocol]
+    derived_by:
+      - Protocol.protocol_type == 'YIELD'
+    annotations:
+      skos:closeMatch: ['defi:Portfolio_Management']
+
+  - name: BridgeProtocol
+    type: EntityType
+    description: Protocol that moves assets between blockchains.
+    extends: [Protocol]
+    derived_by:
+      - Protocol.protocol_type == 'BRIDGE'
+
+  - name: OracleProtocol
+    type: EntityType
+    description: Protocol that supplies external data on-chain.
+    iri: defi:Oracle
+    extends: [Protocol]
+    derived_by:
+      - Protocol.protocol_type == 'ORACLE'
+
+  - name: Pool
+    type: EntityType
+    description: Pot of assets inside a protocol that users deposit into.
+    identify_by: [pool_id]
+    requires:
+      - Pool.protocol
+    relationships:
+      - name: pool_id
+        roles:
+          - concept: PoolId
+        multiplicity: OneToOne
+        verbalizes:
+          - '{Pool} is identified by {PoolId}'
+      - name: pool_type
+        roles:
+          - concept: PoolType
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{Pool} is a {PoolType} pool'
+      - name: protocol
+        roles:
+          - concept: Protocol
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{Pool} belongs to {Protocol}'
+          - '{Protocol} operates {Pool}'
+      - name: blockchain
+        roles:
+          - concept: Blockchain
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{Pool} runs on {Blockchain}'
+      - name: accepts
+        roles:
+          - concept: DigitalAsset
+        verbalizes:
+          - '{Pool} accepts {DigitalAsset}'
+          - '{DigitalAsset} can be deposited in {Pool}'
+      - name: value_locked_on
+        roles:
+          - concept: Date
+          - concept: UsdAmount
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{Pool} held deposits on {Date} worth {UsdAmount}'
+    annotations:
+      dct:source: messari/subgraphs
+
+  - name: LiquidityPool
+    type: EntityType
+    description: Pool that provides trading liquidity.
+    extends: [Pool]
+    derived_by:
+      - Pool.pool_type == 'LIQUIDITY'
+    annotations:
+      dct:source: messari/subgraphs
+
+  - name: LendingMarket
+    type: EntityType
+    description: Pool that users lend to and borrow from.
+    extends: [Pool]
+    derived_by:
+      - Pool.pool_type == 'LENDING'
+    annotations:
+      dct:source: messari/subgraphs
+
+  # ---- Tokenized funds -------------------------------------------------------
+
+  - name: TokenizedFund
+    type: EntityType
+    description: Investment fund whose shares are represented by digital assets. Parties are optional because
+      some funds do not disclose them.
+    identify_by: [fund_id]
+    relationships:
+      - name: fund_id
+        roles:
+          - concept: FundId
+        multiplicity: OneToOne
+        verbalizes:
+          - '{TokenizedFund} is identified by {FundId}'
+      - name: name
+        roles:
+          - concept: FundName
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{TokenizedFund} is named {FundName}'
+      - name: regime
+        roles:
+          - concept: FundRegime
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{TokenizedFund} operates under {FundRegime}'
+      - name: eligible_investor
+        roles:
+          - concept: EligibleInvestor
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{TokenizedFund} is open to {EligibleInvestor}'
+      - name: ledger_role
+        roles:
+          - concept: LedgerRole
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{TokenizedFund} gives the blockchain a {LedgerRole} role in its shareholder record'
+      - name: minimum_investment
+        roles:
+          - concept: UsdAmount
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{TokenizedFund} requires at least {UsdAmount}'
+      - name: managed_by
+        roles:
+          - concept: LegalEntity
+            name: manager
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{TokenizedFund} is managed by {LegalEntity:manager}'
+      - name: transfer_agent
+        roles:
+          - concept: LegalEntity
+            name: transfer_agent
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{TokenizedFund} uses transfer agent {LegalEntity:transfer_agent}'
+          - '{LegalEntity:transfer_agent} keeps the shareholder record of {TokenizedFund}'
+      - name: administrator
+        roles:
+          - concept: LegalEntity
+            name: administrator
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{TokenizedFund} is administered by {LegalEntity:administrator}'
+      - name: custodian
+        roles:
+          - concept: LegalEntity
+            name: custodian
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{TokenizedFund} keeps its assets with {LegalEntity:custodian}'
+      - name: nav_per_share_on
+        roles:
+          - concept: Date
+          - concept: UsdPrice
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{TokenizedFund} struck a net asset value on {Date} of {UsdPrice}'
+      - name: assets_under_management_on
+        roles:
+          - concept: Date
+          - concept: UsdAmount
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{TokenizedFund} had assets on {Date} of {UsdAmount}'
+      - name: net_yield_on
+        roles:
+          - concept: Date
+          - concept: AnnualRate
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{TokenizedFund} had a seven-day net yield on {Date} of {AnnualRate}'
+    annotations:
+      skos:closeMatch: ['fibo-fund:CollectiveInvestmentVehicle']
+      dct:source: vinayak99-ai/tawork
+
+  # ---- Security incidents ----------------------------------------------------
+
+  - name: SecurityIncident
+    type: EntityType
+    description: Exploit or loss event affecting a protocol.
+    identify_by: [incident_id]
+    requires:
+      - SecurityIncident.affected
+    relationships:
+      - name: incident_id
+        roles:
+          - concept: IncidentId
+        multiplicity: OneToOne
+        verbalizes:
+          - '{SecurityIncident} is identified by {IncidentId}'
+      - name: affected
+        roles:
+          - concept: Protocol
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{SecurityIncident} affected {Protocol}'
+          - '{Protocol} suffered {SecurityIncident}'
+      - name: occurred_on
+        roles:
+          - concept: Date
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{SecurityIncident} occurred on {Date}'
+      - name: attack_vector
+        roles:
+          - concept: AttackVector
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{SecurityIncident} used {AttackVector}'
+      - name: loss
+        roles:
+          - concept: UsdAmount
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{SecurityIncident} caused a gross loss of {UsdAmount}'

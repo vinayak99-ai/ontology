@@ -1,0 +1,549 @@
+# Links each ontology concept to the tables and columns that hold it.
+
+version: 0.3.0.dev0
+name: digital_assets_mapping
+description: Fills the digital_assets ontology from digital_assets_model. Subtypes such as Stablecoin are derived
+  in the ontology, so they are not mapped here.
+ontology_ref:
+  name: digital_assets
+  iri: ./digital_assets.ontology.yaml
+semantic_model_ref:
+  name: digital_assets_model
+  iri: ./digital_assets.semantic_model.yaml
+concept_mappings:
+
+  - concept: LegalEntity
+    object_mappings:
+      - referent_mappings:
+          - relationship: entity_id
+            expression: legal_entities.entity_id
+    link_mappings:
+      - object_mapping:
+          referent_mappings:
+            - relationship: entity_id
+              expression: legal_entities.entity_id
+        children:
+          - relationship: name
+            object_mapping:
+              concept: EntityName
+              expression: legal_entities.entity_name
+      - object_mapping:
+          referent_mappings:
+            - relationship: entity_id
+              expression: legal_entities.entity_id WHERE ( legal_entities.lei IS NOT NULL )
+        children:
+          - relationship: lei
+            object_mapping:
+              concept: LeiCode
+              expression: legal_entities.lei WHERE ( legal_entities.lei IS NOT NULL )
+      - object_mapping:
+          referent_mappings:
+            - relationship: entity_id
+              expression: legal_entities.entity_id WHERE ( legal_entities.jurisdiction IS NOT NULL )
+        children:
+          - relationship: registered_in
+            object_mapping:
+              concept: JurisdictionCode
+              expression: legal_entities.jurisdiction WHERE ( legal_entities.jurisdiction IS NOT NULL )
+
+  - concept: Blockchain
+    object_mappings:
+      - referent_mappings:
+          - relationship: chain_id
+            expression: blockchains.chain_id
+    link_mappings:
+      - object_mapping:
+          referent_mappings:
+            - relationship: chain_id
+              expression: blockchains.chain_id
+        children:
+          - relationship: name
+            object_mapping:
+              concept: ChainName
+              expression: blockchains.chain_name
+          - relationship: layer
+            object_mapping:
+              concept: ChainLayer
+              expression: blockchains.layer
+          - relationship: consensus
+            object_mapping:
+              concept: ConsensusMechanism
+              expression: blockchains.consensus
+      - object_mapping:
+          referent_mappings:
+            - relationship: chain_id
+              expression: blockchains.chain_id WHERE ( blockchains.settles_on_chain_id IS NOT NULL )
+        children:
+          - relationship: settles_on
+            object_mapping:
+              concept: Blockchain
+              referent_mappings:
+                - relationship: chain_id
+                  expression: blockchains.settles_on_chain_id WHERE ( blockchains.settles_on_chain_id IS NOT NULL
+                    )
+      - object_mapping:
+          referent_mappings:
+            - relationship: chain_id
+              expression: blockchains.chain_id WHERE ( blockchains.fee_asset_id IS NOT NULL )
+        children:
+          - relationship: fee_asset
+            object_mapping:
+              concept: DigitalAsset
+              referent_mappings:
+                - relationship: asset_id
+                  expression: blockchains.fee_asset_id WHERE ( blockchains.fee_asset_id IS NOT NULL )
+
+  - concept: DigitalAsset
+    object_mappings:
+      - referent_mappings:
+          - relationship: asset_id
+            expression: assets.asset_id
+    link_mappings:
+      - object_mapping:
+          referent_mappings:
+            - relationship: asset_id
+              expression: assets.asset_id
+        children:
+          - relationship: symbol
+            object_mapping:
+              concept: AssetSymbol
+              expression: assets.symbol
+          - relationship: name
+            object_mapping:
+              concept: AssetName
+              expression: assets.asset_name
+          - relationship: asset_class
+            object_mapping:
+              concept: AssetClass
+              expression: assets.asset_class
+      - object_mapping:
+          referent_mappings:
+            - relationship: asset_id
+              expression: assets.asset_id WHERE ( assets.dti_code IS NOT NULL )
+        children:
+          - relationship: dti
+            object_mapping:
+              concept: DtiCode
+              expression: assets.dti_code WHERE ( assets.dti_code IS NOT NULL )
+      - object_mapping:
+          referent_mappings:
+            - relationship: asset_id
+              expression: assets.asset_id WHERE ( assets.supply_policy IS NOT NULL )
+        children:
+          - relationship: supply_policy
+            object_mapping:
+              concept: SupplyPolicy
+              expression: assets.supply_policy WHERE ( assets.supply_policy IS NOT NULL )
+      - object_mapping:
+          referent_mappings:
+            - relationship: asset_id
+              expression: assets.asset_id WHERE ( assets.issuer_entity_id IS NOT NULL )
+        children:
+          - relationship: issued_by
+            object_mapping:
+              concept: LegalEntity
+              referent_mappings:
+                - relationship: entity_id
+                  expression: assets.issuer_entity_id WHERE ( assets.issuer_entity_id IS NOT NULL )
+      - object_mapping:
+          referent_mappings:
+            - relationship: asset_id
+              expression: assets.asset_id WHERE ( assets.peg_currency IS NOT NULL )
+        children:
+          - relationship: pegged_to
+            object_mapping:
+              concept: CurrencyCode
+              expression: assets.peg_currency WHERE ( assets.peg_currency IS NOT NULL )
+      - object_mapping:
+          referent_mappings:
+            - relationship: asset_id
+              expression: assets.asset_id WHERE ( assets.peg_mechanism IS NOT NULL )
+        children:
+          - relationship: peg_mechanism
+            object_mapping:
+              concept: PegMechanism
+              expression: assets.peg_mechanism WHERE ( assets.peg_mechanism IS NOT NULL )
+      - object_mapping:
+          referent_mappings:
+            - relationship: asset_id
+              expression: assets.asset_id WHERE ( assets.fund_id IS NOT NULL )
+        children:
+          - relationship: share_of
+            object_mapping:
+              concept: TokenizedFund
+              referent_mappings:
+                - relationship: fund_id
+                  expression: assets.fund_id WHERE ( assets.fund_id IS NOT NULL )
+      - object_mapping:
+          referent_mappings:
+            - relationship: asset_id
+              expression: asset_relations.from_asset_id WHERE ( asset_relations.relation_type == 'WRAPS' )
+        children:
+          - relationship: wraps
+            object_mapping:
+              concept: DigitalAsset
+              referent_mappings:
+                - relationship: asset_id
+                  expression: asset_relations.to_asset_id WHERE ( asset_relations.relation_type == 'WRAPS' )
+      - object_mapping:
+          referent_mappings:
+            - relationship: asset_id
+              expression: asset_relations.from_asset_id WHERE ( asset_relations.relation_type == 'BRIDGED_FROM'
+                )
+        children:
+          - relationship: bridged_from
+            object_mapping:
+              concept: DigitalAsset
+              referent_mappings:
+                - relationship: asset_id
+                  expression: asset_relations.to_asset_id WHERE ( asset_relations.relation_type == 'BRIDGED_FROM'
+                    )
+      - object_mapping:
+          referent_mappings:
+            - relationship: asset_id
+              expression: asset_relations.from_asset_id WHERE ( asset_relations.relation_type == 'STAKING_RECEIPT_FOR'
+                )
+        children:
+          - relationship: staking_receipt_for
+            object_mapping:
+              concept: DigitalAsset
+              referent_mappings:
+                - relationship: asset_id
+                  expression: asset_relations.to_asset_id WHERE ( asset_relations.relation_type == 'STAKING_RECEIPT_FOR'
+                    )
+      - object_mapping:
+          referent_mappings:
+            - relationship: asset_id
+              expression: asset_daily.asset_id
+        children:
+          - object_mapping:
+              concept: Date
+              expression: asset_daily.date
+            children:
+              - relationship: price_on
+                object_mapping:
+                  concept: UsdPrice
+                  expression: asset_daily.price_usd
+              - relationship: circulating_supply_on
+                object_mapping:
+                  concept: TokenQuantity
+                  expression: asset_daily.circulating_supply
+              - relationship: volume_on
+                object_mapping:
+                  concept: UsdAmount
+                  expression: asset_daily.volume_usd
+
+  - concept: TokenDeployment
+    object_mappings:
+      - referent_mappings:
+          - relationship: blockchain
+            referent_mappings:
+              - relationship: chain_id
+                expression: token_deployments.chain_id
+          - relationship: contract_address
+            expression: token_deployments.contract_address
+    link_mappings:
+      - object_mapping:
+          referent_mappings:
+            - relationship: blockchain
+              referent_mappings:
+                - relationship: chain_id
+                  expression: token_deployments.chain_id
+            - relationship: contract_address
+              expression: token_deployments.contract_address
+        children:
+          - relationship: asset
+            object_mapping:
+              concept: DigitalAsset
+              referent_mappings:
+                - relationship: asset_id
+                  expression: token_deployments.asset_id
+          - relationship: token_standard
+            object_mapping:
+              concept: TokenStandard
+              expression: token_deployments.token_standard
+      - object_mapping:
+          referent_mappings:
+            - relationship: blockchain
+              referent_mappings:
+                - relationship: chain_id
+                  expression: deployment_daily.chain_id
+            - relationship: contract_address
+              expression: deployment_daily.contract_address
+        children:
+          - object_mapping:
+              concept: Date
+              expression: deployment_daily.date
+            children:
+              - relationship: supply_on
+                object_mapping:
+                  concept: TokenQuantity
+                  expression: deployment_daily.supply
+
+  - concept: Protocol
+    object_mappings:
+      - referent_mappings:
+          - relationship: protocol_id
+            expression: protocols.protocol_id
+    link_mappings:
+      - object_mapping:
+          referent_mappings:
+            - relationship: protocol_id
+              expression: protocols.protocol_id
+        children:
+          - relationship: name
+            object_mapping:
+              concept: ProtocolName
+              expression: protocols.protocol_name
+          - relationship: protocol_type
+            object_mapping:
+              concept: ProtocolType
+              expression: protocols.protocol_type
+          - relationship: permission_type
+            object_mapping:
+              concept: PermissionType
+              expression: protocols.permission_type
+      - object_mapping:
+          referent_mappings:
+            - relationship: protocol_id
+              expression: protocols.protocol_id WHERE ( protocols.governance_asset_id IS NOT NULL )
+        children:
+          - relationship: governed_by_token
+            object_mapping:
+              concept: DigitalAsset
+              referent_mappings:
+                - relationship: asset_id
+                  expression: protocols.governance_asset_id WHERE ( protocols.governance_asset_id IS NOT NULL
+                    )
+      - object_mapping:
+          referent_mappings:
+            - relationship: protocol_id
+              expression: protocol_deployments.protocol_id
+        children:
+          - relationship: deployed_on
+            object_mapping:
+              concept: Blockchain
+              referent_mappings:
+                - relationship: chain_id
+                  expression: protocol_deployments.chain_id
+      - object_mapping:
+          referent_mappings:
+            - relationship: protocol_id
+              expression: protocol_daily.protocol_id
+        children:
+          - object_mapping:
+              concept: Date
+              expression: protocol_daily.date
+            children:
+              - relationship: value_locked_on
+                object_mapping:
+                  concept: UsdAmount
+                  expression: protocol_daily.tvl_usd
+              - relationship: total_revenue_on
+                object_mapping:
+                  concept: UsdAmount
+                  expression: protocol_daily.total_revenue_usd
+              - relationship: protocol_revenue_on
+                object_mapping:
+                  concept: UsdAmount
+                  expression: protocol_daily.protocol_revenue_usd
+              - relationship: active_accounts_on
+                object_mapping:
+                  concept: AccountCount
+                  expression: protocol_daily.active_accounts
+
+  - concept: Pool
+    object_mappings:
+      - referent_mappings:
+          - relationship: pool_id
+            expression: pools.pool_id
+    link_mappings:
+      - object_mapping:
+          referent_mappings:
+            - relationship: pool_id
+              expression: pools.pool_id
+        children:
+          - relationship: pool_type
+            object_mapping:
+              concept: PoolType
+              expression: pools.pool_type
+          - relationship: protocol
+            object_mapping:
+              concept: Protocol
+              referent_mappings:
+                - relationship: protocol_id
+                  expression: pools.protocol_id
+          - relationship: blockchain
+            object_mapping:
+              concept: Blockchain
+              referent_mappings:
+                - relationship: chain_id
+                  expression: pools.chain_id
+      - object_mapping:
+          referent_mappings:
+            - relationship: pool_id
+              expression: pool_assets.pool_id
+        children:
+          - relationship: accepts
+            object_mapping:
+              concept: DigitalAsset
+              referent_mappings:
+                - relationship: asset_id
+                  expression: pool_assets.asset_id
+      - object_mapping:
+          referent_mappings:
+            - relationship: pool_id
+              expression: pool_daily.pool_id
+        children:
+          - object_mapping:
+              concept: Date
+              expression: pool_daily.date
+            children:
+              - relationship: value_locked_on
+                object_mapping:
+                  concept: UsdAmount
+                  expression: pool_daily.tvl_usd
+
+  - concept: TokenizedFund
+    object_mappings:
+      - referent_mappings:
+          - relationship: fund_id
+            expression: tokenized_funds.fund_id
+    link_mappings:
+      - object_mapping:
+          referent_mappings:
+            - relationship: fund_id
+              expression: tokenized_funds.fund_id
+        children:
+          - relationship: name
+            object_mapping:
+              concept: FundName
+              expression: tokenized_funds.fund_name
+          - relationship: regime
+            object_mapping:
+              concept: FundRegime
+              expression: tokenized_funds.regime
+          - relationship: eligible_investor
+            object_mapping:
+              concept: EligibleInvestor
+              expression: tokenized_funds.eligible_investor
+          - relationship: ledger_role
+            object_mapping:
+              concept: LedgerRole
+              expression: tokenized_funds.ledger_role
+      - object_mapping:
+          referent_mappings:
+            - relationship: fund_id
+              expression: tokenized_funds.fund_id WHERE ( tokenized_funds.minimum_investment_usd IS NOT NULL )
+        children:
+          - relationship: minimum_investment
+            object_mapping:
+              concept: UsdAmount
+              expression: tokenized_funds.minimum_investment_usd WHERE ( tokenized_funds.minimum_investment_usd
+                IS NOT NULL )
+      - object_mapping:
+          referent_mappings:
+            - relationship: fund_id
+              expression: tokenized_funds.fund_id WHERE ( tokenized_funds.manager_entity_id IS NOT NULL )
+        children:
+          - relationship: managed_by
+            object_mapping:
+              concept: LegalEntity
+              referent_mappings:
+                - relationship: entity_id
+                  expression: tokenized_funds.manager_entity_id WHERE ( tokenized_funds.manager_entity_id IS NOT
+                    NULL )
+      - object_mapping:
+          referent_mappings:
+            - relationship: fund_id
+              expression: tokenized_funds.fund_id WHERE ( tokenized_funds.transfer_agent_entity_id IS NOT NULL
+                )
+        children:
+          - relationship: transfer_agent
+            object_mapping:
+              concept: LegalEntity
+              referent_mappings:
+                - relationship: entity_id
+                  expression: tokenized_funds.transfer_agent_entity_id WHERE ( tokenized_funds.transfer_agent_entity_id
+                    IS NOT NULL )
+      - object_mapping:
+          referent_mappings:
+            - relationship: fund_id
+              expression: tokenized_funds.fund_id WHERE ( tokenized_funds.administrator_entity_id IS NOT NULL
+                )
+        children:
+          - relationship: administrator
+            object_mapping:
+              concept: LegalEntity
+              referent_mappings:
+                - relationship: entity_id
+                  expression: tokenized_funds.administrator_entity_id WHERE ( tokenized_funds.administrator_entity_id
+                    IS NOT NULL )
+      - object_mapping:
+          referent_mappings:
+            - relationship: fund_id
+              expression: tokenized_funds.fund_id WHERE ( tokenized_funds.custodian_entity_id IS NOT NULL )
+        children:
+          - relationship: custodian
+            object_mapping:
+              concept: LegalEntity
+              referent_mappings:
+                - relationship: entity_id
+                  expression: tokenized_funds.custodian_entity_id WHERE ( tokenized_funds.custodian_entity_id
+                    IS NOT NULL )
+      - object_mapping:
+          referent_mappings:
+            - relationship: fund_id
+              expression: fund_daily.fund_id
+        children:
+          - object_mapping:
+              concept: Date
+              expression: fund_daily.date
+            children:
+              - relationship: nav_per_share_on
+                object_mapping:
+                  concept: UsdPrice
+                  expression: fund_daily.nav_per_share_usd
+              - relationship: assets_under_management_on
+                object_mapping:
+                  concept: UsdAmount
+                  expression: fund_daily.aum_usd
+              - relationship: net_yield_on
+                object_mapping:
+                  concept: AnnualRate
+                  expression: fund_daily.net_yield_7d
+
+  - concept: SecurityIncident
+    object_mappings:
+      - referent_mappings:
+          - relationship: incident_id
+            expression: security_incidents.incident_id
+    link_mappings:
+      - object_mapping:
+          referent_mappings:
+            - relationship: incident_id
+              expression: security_incidents.incident_id
+        children:
+          - relationship: affected
+            object_mapping:
+              concept: Protocol
+              referent_mappings:
+                - relationship: protocol_id
+                  expression: security_incidents.protocol_id
+          - relationship: occurred_on
+            object_mapping:
+              concept: Date
+              expression: security_incidents.date
+          - relationship: attack_vector
+            object_mapping:
+              concept: AttackVector
+              expression: security_incidents.attack_vector
+      - object_mapping:
+          referent_mappings:
+            - relationship: incident_id
+              expression: security_incidents.incident_id WHERE ( security_incidents.loss_usd IS NOT NULL )
+        children:
+          - relationship: loss
+            object_mapping:
+              concept: UsdAmount
+              expression: security_incidents.loss_usd WHERE ( security_incidents.loss_usd IS NOT NULL )

@@ -1,0 +1,6 @@
+duckdb
+jsonschema
+pytest
+pyyaml
+rdflib
+sqlglot

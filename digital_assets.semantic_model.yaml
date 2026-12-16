@@ -1,0 +1,1187 @@
+# Digital assets semantic model, in Apache Ossie core format.
+# To connect your own data, change each dataset source and the field expressions; keep the names.
+
+version: 0.3.0.dev0
+name: digital_assets_model
+description: Tables, joins and metrics for digital asset research. Table and column names are generic placeholders.
+ai_context:
+  instructions: 'Join on identifiers, never on symbols. Prices, supply, market cap, TVL and AUM are end-of-day snapshots:
+    never add them across dates; the metrics here already handle that. Volume, revenue and flows add up across dates.
+    Group a metric only by fields of its own table or of tables reached through many-to-one joins. To compare metrics
+    from different daily tables, such as market cap to TVL, calculate each separately and then join the results.
+    Dates are UTC days. Always state the date or range used.'
+  examples:
+    - What is stablecoin market cap by peg mechanism on the latest date?
+    - Which lending protocols have the highest utilisation?
+    - How do net flows compare between registered and private tokenized funds?
+    - What share of exploit losses came from price manipulation?
+datasets:
+
+  # ---- Reference tables ------------------------------------------------------
+
+  - name: blockchains
+    description: One row per blockchain.
+    source: digital_assets.blockchains
+    primary_key: [chain_id]
+    ai_context:
+      synonyms: [chain, network, ledger]
+    fields:
+      - name: chain_id
+        description: Stable slug
+        expression:
+          sql: chain_id
+        datatype: String
+        dimension:
+          is_time: false
+      - name: chain_name
+        description: Display name
+        expression:
+          sql: chain_name
+        datatype: String
+        dimension:
+          is_time: false
+      - name: layer
+        description: L1 or L2
+        expression:
+          sql: layer
+        datatype: String
+        dimension:
+          is_time: false
+      - name: consensus
+        description: ConsensusMechanism value
+        expression:
+          sql: consensus
+        datatype: String
+        dimension:
+          is_time: false
+      - name: settles_on_chain_id
+        description: Settlement blockchain; empty for L1
+        expression:
+          sql: settles_on_chain_id
+        datatype: String
+        dimension:
+          is_time: false
+      - name: fee_asset_id
+        description: Asset used to pay fees
+        expression:
+          sql: fee_asset_id
+        datatype: String
+        dimension:
+          is_time: false
+        ai_context:
+          synonyms: [gas token, native token]
+
+  - name: legal_entities
+    description: One row per organisation, whatever roles it plays.
+    source: digital_assets.legal_entities
+    primary_key: [entity_id]
+    fields:
+      - name: entity_id
+        description: Stable identifier
+        expression:
+          sql: entity_id
+        datatype: String
+        dimension:
+          is_time: false
+      - name: entity_name
+        description: Name
+        expression:
+          sql: entity_name
+        datatype: String
+        dimension:
+          is_time: false
+      - name: lei
+        description: Legal Entity Identifier; may be empty
+        expression:
+          sql: lei
+        datatype: String
+        dimension:
+          is_time: false
+      - name: jurisdiction
+        description: ISO 3166-1 alpha-2 country
+        expression:
+          sql: jurisdiction
+        datatype: String
+        dimension:
+          is_time: false
+
+  - name: tokenized_funds
+    description: One row per fund with tokenized shares.
+    source: digital_assets.tokenized_funds
+    primary_key: [fund_id]
+    ai_context:
+      synonyms: [on-chain fund, tokenized money market fund, tokenized treasury fund]
+    fields:
+      - name: fund_id
+        description: Stable identifier
+        expression:
+          sql: fund_id
+        datatype: String
+        dimension:
+          is_time: false
+      - name: fund_name
+        description: Name
+        expression:
+          sql: fund_name
+        datatype: String
+        dimension:
+          is_time: false
+      - name: regime
+        description: FundRegime value
+        expression:
+          sql: regime
+        datatype: String
+        dimension:
+          is_time: false
+        ai_context:
+          synonyms: [regulatory status]
+      - name: eligible_investor
+        description: EligibleInvestor value
+        expression:
+          sql: eligible_investor
+        datatype: String
+        dimension:
+          is_time: false
+      - name: ledger_role
+        description: LedgerRole value
+        expression:
+          sql: ledger_role
+        datatype: String
+        dimension:
+          is_time: false
+        ai_context:
+          synonyms: [official record, shareholder record]
+      - name: minimum_investment_usd
+        description: Smallest first purchase in US dollars
+        expression:
+          sql: minimum_investment_usd
+        datatype: Decimal
+      - name: manager_entity_id
+        description: Investment manager
+        expression:
+          sql: manager_entity_id
+        datatype: String
+        dimension:
+          is_time: false
+      - name: transfer_agent_entity_id
+        description: Transfer agent; empty if not disclosed
+        expression:
+          sql: transfer_agent_entity_id
+        datatype: String
+        dimension:
+          is_time: false
+      - name: administrator_entity_id
+        description: Fund administrator; empty if not disclosed
+        expression:
+          sql: administrator_entity_id
+        datatype: String
+        dimension:
+          is_time: false
+      - name: custodian_entity_id
+        description: Custodian of fund assets; empty if not disclosed
+        expression:
+          sql: custodian_entity_id
+        datatype: String
+        dimension:
+          is_time: false
+
+  - name: assets
+    description: One row per economic asset, however many blockchains it runs on.
+    source: digital_assets.assets
+    primary_key: [asset_id]
+    ai_context:
+      synonyms: [token, coin, crypto asset, cryptocurrency]
+    fields:
+      - name: asset_id
+        description: Stable identifier; the only safe join key
+        expression:
+          sql: asset_id
+        datatype: String
+        dimension:
+          is_time: false
+      - name: symbol
+        description: Display ticker; not unique
+        expression:
+          sql: symbol
+        datatype: String
+        dimension:
+          is_time: false
+        ai_context:
+          synonyms: [ticker]
+      - name: asset_name
+        description: Full name
+        expression:
+          sql: asset_name
+        datatype: String
+        dimension:
+          is_time: false
+      - name: dti_code
+        description: ISO 24165 Digital Token Identifier; may be empty
+        expression:
+          sql: dti_code
+        datatype: String
+        dimension:
+          is_time: false
+        ai_context:
+          synonyms: [DTI]
+      - name: asset_class
+        description: AssetClass value
+        expression:
+          sql: asset_class
+        datatype: String
+        dimension:
+          is_time: false
+        ai_context:
+          synonyms: [asset type, category]
+      - name: supply_policy
+        description: SupplyPolicy value
+        expression:
+          sql: supply_policy
+        datatype: String
+        dimension:
+          is_time: false
+      - name: issuer_entity_id
+        description: Legal issuer; empty if none
+        expression:
+          sql: issuer_entity_id
+        datatype: String
+        dimension:
+          is_time: false
+      - name: peg_currency
+        description: Currency a stablecoin tracks; empty otherwise
+        expression:
+          sql: peg_currency
+        datatype: String
+        dimension:
+          is_time: false
+      - name: peg_mechanism
+        description: PegMechanism value; empty unless a stablecoin
+        expression:
+          sql: peg_mechanism
+        datatype: String
+        dimension:
+          is_time: false
+      - name: fund_id
+        description: Fund this token represents; empty unless a fund share
+        expression:
+          sql: fund_id
+        datatype: String
+        dimension:
+          is_time: false
+      - name: is_derivative_claim
+        description: True if value is a claim on another digital asset, so adding both double counts
+        expression:
+          sql: asset_class IN ('WRAPPED', 'LIQUID_STAKING', 'LP_TOKEN')
+        datatype: Boolean
+        dimension:
+          is_time: false
+        ai_context:
+          synonyms: [double counted]
+
+  - name: asset_relations
+    description: Typed links between assets.
+    source: digital_assets.asset_relations
+    primary_key: [from_asset_id, relation_type, to_asset_id]
+    fields:
+      - name: from_asset_id
+        description: Asset holding the claim
+        expression:
+          sql: from_asset_id
+        datatype: String
+        dimension:
+          is_time: false
+      - name: relation_type
+        description: WRAPS, BRIDGED_FROM or STAKING_RECEIPT_FOR
+        expression:
+          sql: relation_type
+        datatype: String
+        dimension:
+          is_time: false
+      - name: to_asset_id
+        description: Underlying asset
+        expression:
+          sql: to_asset_id
+        datatype: String
+        dimension:
+          is_time: false
+
+  - name: token_deployments
+    description: One row per asset per blockchain.
+    source: digital_assets.token_deployments
+    primary_key: [chain_id, contract_address]
+    ai_context:
+      synonyms: [contract, token contract]
+    fields:
+      - name: chain_id
+        description: Blockchain
+        expression:
+          sql: chain_id
+        datatype: String
+        dimension:
+          is_time: false
+      - name: contract_address
+        description: Contract, mint or issuer reference
+        expression:
+          sql: contract_address
+        datatype: String
+        dimension:
+          is_time: false
+      - name: asset_id
+        description: Asset deployed
+        expression:
+          sql: asset_id
+        datatype: String
+        dimension:
+          is_time: false
+      - name: token_standard
+        description: For example ERC-20
+        expression:
+          sql: token_standard
+        datatype: String
+        dimension:
+          is_time: false
+
+  - name: protocols
+    description: One row per protocol version.
+    source: digital_assets.protocols
+    primary_key: [protocol_id]
+    ai_context:
+      synonyms: [dapp, DeFi app, platform]
+    fields:
+      - name: protocol_id
+        description: Slug including version
+        expression:
+          sql: protocol_id
+        datatype: String
+        dimension:
+          is_time: false
+      - name: protocol_name
+        description: Name including version
+        expression:
+          sql: protocol_name
+        datatype: String
+        dimension:
+          is_time: false
+      - name: protocol_type
+        description: ProtocolType value
+        expression:
+          sql: protocol_type
+        datatype: String
+        dimension:
+          is_time: false
+        ai_context:
+          synonyms: [sector]
+      - name: permission_type
+        description: PermissionType value
+        expression:
+          sql: permission_type
+        datatype: String
+        dimension:
+          is_time: false
+      - name: governance_asset_id
+        description: Governance token; empty if none
+        expression:
+          sql: governance_asset_id
+        datatype: String
+        dimension:
+          is_time: false
+
+  - name: protocol_deployments
+    description: Which blockchains each protocol runs on.
+    source: digital_assets.protocol_deployments
+    primary_key: [protocol_id, chain_id]
+    fields:
+      - name: protocol_id
+        description: Protocol
+        expression:
+          sql: protocol_id
+        datatype: String
+        dimension:
+          is_time: false
+      - name: chain_id
+        description: Blockchain
+        expression:
+          sql: chain_id
+        datatype: String
+        dimension:
+          is_time: false
+
+  - name: pools
+    description: One row per liquidity pool, lending market or vault.
+    source: digital_assets.pools
+    primary_key: [pool_id]
+    ai_context:
+      synonyms: [market, vault, trading pair]
+    fields:
+      - name: pool_id
+        description: Stable identifier
+        expression:
+          sql: pool_id
+        datatype: String
+        dimension:
+          is_time: false
+      - name: pool_name
+        description: Display name
+        expression:
+          sql: pool_name
+        datatype: String
+        dimension:
+          is_time: false
+      - name: pool_type
+        description: PoolType value
+        expression:
+          sql: pool_type
+        datatype: String
+        dimension:
+          is_time: false
+      - name: protocol_id
+        description: Owning protocol
+        expression:
+          sql: protocol_id
+        datatype: String
+        dimension:
+          is_time: false
+      - name: chain_id
+        description: Blockchain
+        expression:
+          sql: chain_id
+        datatype: String
+        dimension:
+          is_time: false
+
+  - name: pool_assets
+    description: Which assets each pool accepts. Joining this to pool_daily repeats rows, so never sum pool measures
+      across it.
+    source: digital_assets.pool_assets
+    primary_key: [pool_id, asset_id]
+    fields:
+      - name: pool_id
+        description: Pool
+        expression:
+          sql: pool_id
+        datatype: String
+        dimension:
+          is_time: false
+      - name: asset_id
+        description: Accepted asset
+        expression:
+          sql: asset_id
+        datatype: String
+        dimension:
+          is_time: false
+
+  # ---- Daily facts and events ------------------------------------------------
+
+  - name: asset_daily
+    description: Daily close per asset.
+    source: digital_assets.asset_daily
+    primary_key: [asset_id, date]
+    fields:
+      - name: asset_id
+        description: Asset
+        expression:
+          sql: asset_id
+        datatype: String
+        dimension:
+          is_time: false
+      - name: date
+        description: UTC day
+        expression:
+          sql: date
+        datatype: Date
+        dimension:
+          is_time: true
+      - name: price_usd
+        description: Closing price in US dollars
+        expression:
+          sql: price_usd
+        datatype: Decimal
+        ai_context:
+          synonyms: [close]
+      - name: peg_reference_usd
+        description: US dollar value of one unit of the peg reference; empty unless a stablecoin
+        expression:
+          sql: peg_reference_usd
+        datatype: Decimal
+      - name: circulating_supply
+        description: Units in public circulation, decimals applied
+        expression:
+          sql: circulating_supply
+        datatype: Decimal
+      - name: max_supply
+        description: Maximum units that can exist; empty if uncapped
+        expression:
+          sql: max_supply
+        datatype: Decimal
+      - name: volume_usd
+        description: Traded value over the day
+        expression:
+          sql: volume_usd
+        datatype: Decimal
+        ai_context:
+          synonyms: [turnover]
+      - name: market_cap_usd
+        description: Circulating supply times price
+        expression:
+          sql: circulating_supply * price_usd
+        datatype: Decimal
+        ai_context:
+          synonyms: [market capitalisation, mcap]
+      - name: peg_deviation_bps
+        description: Distance of price from the peg reference in basis points; signed
+        expression:
+          sql: (price_usd / NULLIF(peg_reference_usd, 0) - 1) * 10000
+        datatype: Decimal
+        ai_context:
+          synonyms: [depeg]
+
+  - name: deployment_daily
+    description: Daily supply per asset per blockchain.
+    source: digital_assets.deployment_daily
+    primary_key: [chain_id, contract_address, date]
+    fields:
+      - name: chain_id
+        description: Blockchain
+        expression:
+          sql: chain_id
+        datatype: String
+        dimension:
+          is_time: false
+      - name: contract_address
+        description: Contract
+        expression:
+          sql: contract_address
+        datatype: String
+        dimension:
+          is_time: false
+      - name: date
+        description: UTC day
+        expression:
+          sql: date
+        datatype: Date
+        dimension:
+          is_time: true
+      - name: supply
+        description: Units on this blockchain, decimals applied
+        expression:
+          sql: supply
+        datatype: Decimal
+      - name: supply_usd
+        description: Those units in US dollars
+        expression:
+          sql: supply_usd
+        datatype: Decimal
+      - name: holder_accounts
+        description: Accounts with a balance
+        expression:
+          sql: holder_accounts
+        datatype: Integer
+
+  - name: protocol_daily
+    description: Daily financial and usage totals per protocol across its blockchains.
+    source: digital_assets.protocol_daily
+    primary_key: [protocol_id, date]
+    fields:
+      - name: protocol_id
+        description: Protocol
+        expression:
+          sql: protocol_id
+        datatype: String
+        dimension:
+          is_time: false
+      - name: date
+        description: UTC day
+        expression:
+          sql: date
+        datatype: Date
+        dimension:
+          is_time: true
+      - name: tvl_usd
+        description: Value of assets deposited at day end
+        expression:
+          sql: tvl_usd
+        datatype: Decimal
+        ai_context:
+          synonyms: [total value locked]
+      - name: deposits_usd
+        description: Outstanding deposits at day end; lending only
+        expression:
+          sql: deposits_usd
+        datatype: Decimal
+      - name: borrows_usd
+        description: Outstanding loans at day end; lending only
+        expression:
+          sql: borrows_usd
+        datatype: Decimal
+      - name: volume_usd
+        description: Traded value over the day; exchanges only
+        expression:
+          sql: volume_usd
+        datatype: Decimal
+      - name: total_revenue_usd
+        description: All fees and interest paid by users
+        expression:
+          sql: total_revenue_usd
+        datatype: Decimal
+        ai_context:
+          synonyms: [fees]
+      - name: supply_side_revenue_usd
+        description: Part paid to liquidity providers and lenders
+        expression:
+          sql: supply_side_revenue_usd
+        datatype: Decimal
+      - name: protocol_revenue_usd
+        description: Part kept by the protocol
+        expression:
+          sql: protocol_revenue_usd
+        datatype: Decimal
+      - name: active_accounts
+        description: Accounts that used the protocol that day
+        expression:
+          sql: active_accounts
+        datatype: Integer
+        ai_context:
+          synonyms: [daily active users, DAU]
+
+  - name: pool_daily
+    description: Daily totals per pool.
+    source: digital_assets.pool_daily
+    primary_key: [pool_id, date]
+    fields:
+      - name: pool_id
+        description: Pool
+        expression:
+          sql: pool_id
+        datatype: String
+        dimension:
+          is_time: false
+      - name: date
+        description: UTC day
+        expression:
+          sql: date
+        datatype: Date
+        dimension:
+          is_time: true
+      - name: tvl_usd
+        description: Value deposited at day end
+        expression:
+          sql: tvl_usd
+        datatype: Decimal
+      - name: volume_usd
+        description: Traded value over the day
+        expression:
+          sql: volume_usd
+        datatype: Decimal
+      - name: supply_side_revenue_usd
+        description: Fees and interest earned by depositors, excluding reward tokens
+        expression:
+          sql: supply_side_revenue_usd
+        datatype: Decimal
+
+  - name: fund_daily
+    description: Daily values per tokenized fund.
+    source: digital_assets.fund_daily
+    primary_key: [fund_id, date]
+    fields:
+      - name: fund_id
+        description: Fund
+        expression:
+          sql: fund_id
+        datatype: String
+        dimension:
+          is_time: false
+      - name: date
+        description: Valuation day
+        expression:
+          sql: date
+        datatype: Date
+        dimension:
+          is_time: true
+      - name: nav_per_share_usd
+        description: Net asset value per share
+        expression:
+          sql: nav_per_share_usd
+        datatype: Decimal
+        ai_context:
+          synonyms: [NAV]
+      - name: aum_usd
+        description: Total fund assets
+        expression:
+          sql: aum_usd
+        datatype: Decimal
+        ai_context:
+          synonyms: [assets under management]
+      - name: tokenized_aum_usd
+        description: Part of fund assets held as tokens
+        expression:
+          sql: tokenized_aum_usd
+        datatype: Decimal
+      - name: subscriptions_usd
+        description: Purchases over the day
+        expression:
+          sql: subscriptions_usd
+        datatype: Decimal
+      - name: redemptions_usd
+        description: Redemptions over the day
+        expression:
+          sql: redemptions_usd
+        datatype: Decimal
+      - name: net_yield_7d
+        description: Seven-day annualised net yield as a fraction
+        expression:
+          sql: net_yield_7d
+        datatype: Decimal
+
+  - name: security_incidents
+    description: One row per exploit or loss event.
+    source: digital_assets.security_incidents
+    primary_key: [incident_id]
+    ai_context:
+      synonyms: [hack, exploit]
+    fields:
+      - name: incident_id
+        description: Stable identifier
+        expression:
+          sql: incident_id
+        datatype: String
+        dimension:
+          is_time: false
+      - name: protocol_id
+        description: Affected protocol
+        expression:
+          sql: protocol_id
+        datatype: String
+        dimension:
+          is_time: false
+      - name: date
+        description: UTC day of the event
+        expression:
+          sql: date
+        datatype: Date
+        dimension:
+          is_time: true
+      - name: attack_vector
+        description: AttackVector value
+        expression:
+          sql: attack_vector
+        datatype: String
+        dimension:
+          is_time: false
+      - name: loss_usd
+        description: Gross loss before any recovery
+        expression:
+          sql: loss_usd
+        datatype: Decimal
+
+relationships:
+
+  - name: asset_daily_asset
+    from: asset_daily
+    to: assets
+    from_columns: [asset_id]
+    to_columns: [asset_id]
+    cardinality: ManyToOne
+
+  - name: deployment_daily_deployment
+    from: deployment_daily
+    to: token_deployments
+    from_columns: [chain_id, contract_address]
+    to_columns: [chain_id, contract_address]
+    cardinality: ManyToOne
+
+  - name: deployment_asset
+    from: token_deployments
+    to: assets
+    from_columns: [asset_id]
+    to_columns: [asset_id]
+    cardinality: ManyToOne
+
+  - name: deployment_chain
+    from: token_deployments
+    to: blockchains
+    from_columns: [chain_id]
+    to_columns: [chain_id]
+    cardinality: ManyToOne
+
+  - name: asset_issuer
+    from: assets
+    to: legal_entities
+    from_columns: [issuer_entity_id]
+    to_columns: [entity_id]
+    cardinality: ManyToOne
+
+  - name: asset_fund
+    from: assets
+    to: tokenized_funds
+    from_columns: [fund_id]
+    to_columns: [fund_id]
+    cardinality: ManyToOne
+
+  - name: relation_from_asset
+    from: asset_relations
+    to: assets
+    from_columns: [from_asset_id]
+    to_columns: [asset_id]
+    cardinality: ManyToOne
+    ai_context: Asset holding the claim.
+
+  - name: relation_to_asset
+    from: asset_relations
+    to: assets
+    from_columns: [to_asset_id]
+    to_columns: [asset_id]
+    cardinality: ManyToOne
+    ai_context: Underlying asset.
+
+  - name: protocol_daily_protocol
+    from: protocol_daily
+    to: protocols
+    from_columns: [protocol_id]
+    to_columns: [protocol_id]
+    cardinality: ManyToOne
+
+  - name: protocol_governance_asset
+    from: protocols
+    to: assets
+    from_columns: [governance_asset_id]
+    to_columns: [asset_id]
+    cardinality: ManyToOne
+
+  - name: protocol_deployment_protocol
+    from: protocol_deployments
+    to: protocols
+    from_columns: [protocol_id]
+    to_columns: [protocol_id]
+    cardinality: ManyToOne
+
+  - name: protocol_deployment_chain
+    from: protocol_deployments
+    to: blockchains
+    from_columns: [chain_id]
+    to_columns: [chain_id]
+    cardinality: ManyToOne
+
+  - name: pool_daily_pool
+    from: pool_daily
+    to: pools
+    from_columns: [pool_id]
+    to_columns: [pool_id]
+    cardinality: ManyToOne
+
+  - name: pool_protocol
+    from: pools
+    to: protocols
+    from_columns: [protocol_id]
+    to_columns: [protocol_id]
+    cardinality: ManyToOne
+
+  - name: pool_chain
+    from: pools
+    to: blockchains
+    from_columns: [chain_id]
+    to_columns: [chain_id]
+    cardinality: ManyToOne
+
+  - name: pool_asset_pool
+    from: pool_assets
+    to: pools
+    from_columns: [pool_id]
+    to_columns: [pool_id]
+    cardinality: ManyToOne
+
+  - name: pool_asset_asset
+    from: pool_assets
+    to: assets
+    from_columns: [asset_id]
+    to_columns: [asset_id]
+    cardinality: ManyToOne
+
+  - name: fund_daily_fund
+    from: fund_daily
+    to: tokenized_funds
+    from_columns: [fund_id]
+    to_columns: [fund_id]
+    cardinality: ManyToOne
+
+  - name: fund_manager
+    from: tokenized_funds
+    to: legal_entities
+    from_columns: [manager_entity_id]
+    to_columns: [entity_id]
+    cardinality: ManyToOne
+
+  - name: fund_transfer_agent
+    from: tokenized_funds
+    to: legal_entities
+    from_columns: [transfer_agent_entity_id]
+    to_columns: [entity_id]
+    cardinality: ManyToOne
+
+  - name: fund_administrator
+    from: tokenized_funds
+    to: legal_entities
+    from_columns: [administrator_entity_id]
+    to_columns: [entity_id]
+    cardinality: ManyToOne
+
+  - name: fund_custodian
+    from: tokenized_funds
+    to: legal_entities
+    from_columns: [custodian_entity_id]
+    to_columns: [entity_id]
+    cardinality: ManyToOne
+
+  - name: incident_protocol
+    from: security_incidents
+    to: protocols
+    from_columns: [protocol_id]
+    to_columns: [protocol_id]
+    cardinality: ManyToOne
+
+metrics:
+
+  - name: market_cap
+    description: Circulating market capitalisation in US dollars. On one date this is the total; over several
+      it is the average daily total.
+    expression:
+      sql: SUM(asset_daily.market_cap_usd) / NULLIF(COUNT(DISTINCT asset_daily.date), 0)
+    datatype: Decimal
+    ai_context:
+      synonyms: [mcap, market value]
+      instructions: Includes wrapped and staked claims. Use market_cap_ex_claims for totals across asset classes.
+    extended_metadata:
+      desired_direction: neutral
+
+  - name: market_cap_ex_claims
+    description: Market capitalisation without wrapped, liquid staking and LP tokens, to avoid double counting.
+      On one date this is the total; over several it is the average daily total.
+    expression:
+      sql: SUM(asset_daily.market_cap_usd) FILTER (WHERE assets.is_derivative_claim = FALSE) / NULLIF(COUNT(DISTINCT
+        asset_daily.date), 0)
+    datatype: Decimal
+    ai_context:
+      synonyms: [total crypto market cap, adjusted market cap]
+    extended_metadata:
+      desired_direction: neutral
+
+  - name: stablecoin_market_cap
+    description: Market capitalisation of stablecoins only. On one date this is the total; over several it is
+      the average daily total.
+    expression:
+      sql: SUM(asset_daily.market_cap_usd) FILTER (WHERE assets.asset_class = 'STABLECOIN') / NULLIF(COUNT(DISTINCT
+        asset_daily.date), 0)
+    datatype: Decimal
+    ai_context:
+      synonyms: [stablecoin supply]
+    extended_metadata:
+      desired_direction: neutral
+
+  - name: asset_volume
+    description: Traded value of assets in US dollars, added up over the dates selected.
+    expression:
+      sql: SUM(asset_daily.volume_usd)
+    datatype: Decimal
+    ai_context:
+      synonyms: [trading volume]
+    extended_metadata:
+      desired_direction: higher_is_better
+
+  - name: asset_turnover
+    description: Average daily traded value as a share of market capitalisation.
+    expression:
+      sql: SUM(asset_daily.volume_usd) / NULLIF(SUM(asset_daily.market_cap_usd), 0)
+    datatype: Decimal
+    ai_context:
+      synonyms: [volume to market cap]
+    extended_metadata:
+      desired_direction: neutral
+
+  - name: max_peg_deviation_bps
+    description: Largest daily closing distance from peg in basis points, in either direction. Moves within the
+      day are not seen.
+    expression:
+      sql: MAX(ABS(asset_daily.peg_deviation_bps))
+    datatype: Decimal
+    ai_context:
+      synonyms: [worst depeg, peg stability]
+    extended_metadata:
+      desired_direction: lower_is_better
+
+  - name: supply_on_chain
+    description: US dollar value of tokens issued on blockchains. On one date this is the total; over several
+      it is the average daily total.
+    expression:
+      sql: SUM(deployment_daily.supply_usd) / NULLIF(COUNT(DISTINCT deployment_daily.date), 0)
+    datatype: Decimal
+    ai_context:
+      synonyms: [tokens by chain, issuance by chain]
+      instructions: Group by token_deployments.chain_id for the split by blockchain.
+    extended_metadata:
+      desired_direction: neutral
+
+  - name: tvl
+    description: Total value locked in protocols in US dollars. On one date this is the total; over several it
+      is the average daily total.
+    expression:
+      sql: SUM(protocol_daily.tvl_usd) / NULLIF(COUNT(DISTINCT protocol_daily.date), 0)
+    datatype: Decimal
+    ai_context:
+      synonyms: [total value locked]
+      instructions: The same capital can be counted in more than one protocol. Say so when totalling across protocols.
+    extended_metadata:
+      desired_direction: higher_is_better
+
+  - name: protocol_volume
+    description: Traded value on exchange protocols, added up over the dates selected.
+    expression:
+      sql: SUM(protocol_daily.volume_usd)
+    datatype: Decimal
+    ai_context:
+      synonyms: [DEX volume]
+    extended_metadata:
+      desired_direction: higher_is_better
+
+  - name: total_revenue
+    description: All fees and interest paid by users, added up over the dates selected.
+    expression:
+      sql: SUM(protocol_daily.total_revenue_usd)
+    datatype: Decimal
+    ai_context:
+      synonyms: [fees, gross revenue]
+    extended_metadata:
+      desired_direction: higher_is_better
+
+  - name: protocol_revenue
+    description: Part of total revenue the protocol keeps.
+    expression:
+      sql: SUM(protocol_daily.protocol_revenue_usd)
+    datatype: Decimal
+    ai_context:
+      synonyms: [net revenue]
+      instructions: Not the same as total_revenue. If a user just says revenue, state which one is used.
+    extended_metadata:
+      desired_direction: higher_is_better
+
+  - name: take_rate
+    description: Share of total revenue the protocol keeps, as a fraction.
+    expression:
+      sql: SUM(protocol_daily.protocol_revenue_usd) / NULLIF(SUM(protocol_daily.total_revenue_usd), 0)
+    datatype: Decimal
+    ai_context:
+      synonyms: [protocol margin]
+    extended_metadata:
+      desired_direction: neutral
+
+  - name: annualised_protocol_revenue
+    description: Protocol revenue over the dates selected, scaled to 365 days.
+    expression:
+      sql: SUM(protocol_daily.protocol_revenue_usd) * 365 / NULLIF(COUNT(DISTINCT protocol_daily.date), 0)
+    datatype: Decimal
+    ai_context:
+      synonyms: [revenue run rate]
+    extended_metadata:
+      desired_direction: higher_is_better
+
+  - name: lending_utilisation
+    description: Outstanding loans as a share of outstanding deposits, as a fraction.
+    expression:
+      sql: SUM(protocol_daily.borrows_usd) / NULLIF(SUM(protocol_daily.deposits_usd), 0)
+    datatype: Decimal
+    ai_context:
+      synonyms: [utilization]
+    extended_metadata:
+      desired_direction: neutral
+
+  - name: daily_active_accounts
+    description: Average accounts active per day. Accounts using several protocols count once for each.
+    expression:
+      sql: SUM(protocol_daily.active_accounts) / NULLIF(COUNT(DISTINCT protocol_daily.date), 0)
+    datatype: Decimal
+    ai_context:
+      synonyms: [DAU, daily active users]
+      instructions: Never describe this as a number of people or of unique users over a period.
+    extended_metadata:
+      desired_direction: higher_is_better
+
+  - name: pool_tvl
+    description: Value locked in pools in US dollars. On one date this is the total; over several it is the average
+      daily total.
+    expression:
+      sql: SUM(pool_daily.tvl_usd) / NULLIF(COUNT(DISTINCT pool_daily.date), 0)
+    datatype: Decimal
+    ai_context:
+      synonyms: [pool liquidity]
+    extended_metadata:
+      desired_direction: higher_is_better
+
+  - name: pool_fee_apr
+    description: Annualised fees and interest earned by depositors, as a fraction of value locked. Excludes reward
+      tokens and price losses.
+    expression:
+      sql: SUM(pool_daily.supply_side_revenue_usd) * 365 / NULLIF(SUM(pool_daily.tvl_usd), 0)
+    datatype: Decimal
+    ai_context:
+      synonyms: [pool yield, fee APR]
+    extended_metadata:
+      desired_direction: higher_is_better
+
+  - name: fund_aum
+    description: Assets of tokenized funds in US dollars. On one date this is the total; over several it is the
+      average daily total.
+    expression:
+      sql: SUM(fund_daily.aum_usd) / NULLIF(COUNT(DISTINCT fund_daily.date), 0)
+    datatype: Decimal
+    ai_context:
+      synonyms: [assets under management]
+    extended_metadata:
+      desired_direction: higher_is_better
+
+  - name: fund_tokenized_share
+    description: Share of fund assets held as tokens, as a fraction.
+    expression:
+      sql: SUM(fund_daily.tokenized_aum_usd) / NULLIF(SUM(fund_daily.aum_usd), 0)
+    datatype: Decimal
+    ai_context:
+      synonyms: [on-chain share]
+    extended_metadata:
+      desired_direction: neutral
+
+  - name: fund_net_flows
+    description: Purchases less redemptions, added up over the dates selected.
+    expression:
+      sql: SUM(fund_daily.subscriptions_usd) - SUM(fund_daily.redemptions_usd)
+    datatype: Decimal
+    ai_context:
+      synonyms: [net subscriptions, net flows]
+    extended_metadata:
+      desired_direction: higher_is_better
+
+  - name: fund_net_yield
+    description: Seven-day net yield weighted by fund assets, as a fraction.
+    expression:
+      sql: SUM(fund_daily.net_yield_7d * fund_daily.aum_usd) / NULLIF(SUM(fund_daily.aum_usd), 0)
+    datatype: Decimal
+    ai_context:
+      synonyms: [seven-day yield]
+    extended_metadata:
+      desired_direction: higher_is_better
+
+  - name: exploit_losses
+    description: Gross losses from security incidents in US dollars, before recoveries.
+    expression:
+      sql: SUM(security_incidents.loss_usd)
+    datatype: Decimal
+    ai_context:
+      synonyms: [hack losses]
+    extended_metadata:
+      desired_direction: lower_is_better
+
+  - name: incident_count
+    description: Number of security incidents.
+    expression:
+      sql: COUNT(DISTINCT security_incidents.incident_id)
+    datatype: Integer
+    ai_context:
+      synonyms: [number of hacks]
+    extended_metadata:
+      desired_direction: lower_is_better
