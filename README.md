@@ -175,6 +175,7 @@ To try it first, use the `sample_data/` folder from the quick start.
 | Path | What it holds |
 |---|---|
 | `digital_assets.*.yaml` | The ontology, semantic model and mapping |
+| `docs/` | One-slide overview of the workflow |
 | `evals/` | Verified questions for testing agents |
 | `graph/` | Neo4j model, constraints and example queries |
 | `tools/` | Agent server, vendor and Neo4j loaders, and scoring |
