@@ -1,41 +1,81 @@
 # Digital assets ontology and semantic layer
 
-A shared vocabulary for digital asset research, written so that AI agents and people read the same definitions. It covers assets, blockchains, protocols, pools, tokenized funds and security incidents.
+One set of definitions for digital asset research, used by both people and AI agents. It covers assets, blockchains, protocols, pools, tokenized funds and security incidents.
 
-| File | What it holds |
-|---|---|
-| `digital_assets.ontology.yaml` | What things are and how they relate: 28 entity types and 36 value types |
-| `digital_assets.semantic_model.yaml` | Where the numbers are: 16 tables, 23 joins and 30 metrics |
-| `digital_assets.mapping.yaml` | Which table and column fills each concept |
-| `graph/` | The ontology in Neo4j's format, constraints and example queries |
-| `evals/` | 19 verified questions and 3 that must be refused, for testing agents |
-| `tools/` | MCP server for agents, and scripts for Neo4j and scoring |
-| `tests/` | Fictional sample data and checks for all three files |
+**Status:** working draft. Tested on fictional data only.
 
-## Connect your data
+## How it fits together
 
-Table and column names are generic placeholders. For each table in the semantic model:
-
-1. Change `source` to your table or Parquet file.
-2. Change each field's `expression` to your column name, and keep the field `name`. Metrics, joins and the mapping then keep working.
-3. Delete tables and metrics you have no data for, and their entries in the mapping.
-
-Then check your data. Export each table to `<table>.parquet`, using the column names in the semantic model's expressions, and run:
-
-```sh
-DATA_DIR=/path/to/parquet pytest tests
+```mermaid
+flowchart LR
+  O[Ontology<br/>what things mean] --> S[Semantic model<br/>tables and metrics]
+  T[Taxonomy<br/>assets we cover] --> P[(Parquet files)]
+  D[Daily data] --> P
+  P --> S
+  S --> M[MCP server] --> A[AI agents]
+  O --> M
+  O --> N[(Neo4j)]
+  P --> N
+  N --> A
 ```
 
-This finds duplicate keys, broken joins, unknown classification values and missing required links.
+| Layer | Question it answers | Where it lives |
+|---|---|---|
+| Ontology | What kinds of things exist, and how do they relate? | `digital_assets.ontology.yaml` |
+| Taxonomy | Which assets do we cover, and what class is each? | Your `assets.parquet`, kept outside this repo |
+| Semantic model | Which tables hold the numbers, and how is each metric calculated? | `digital_assets.semantic_model.yaml` |
+| Mapping | Which column fills each concept? | `digital_assets.mapping.yaml` |
 
-## Use it with agents
+The ontology has 28 entity types and 36 value types. The semantic model has 16 tables, 23 joins and 30 metrics.
 
-An MCP server gives agents the ontology and the metrics. Agents choose metrics, fields and filters by name. They cannot send SQL or change data.
+## Quick start
+
+This runs everything on fictional sample data. Use a separate Python environment, because the agent server needs an older DuckDB version.
 
 ```sh
 pip install -r requirements-agent.txt
-python tools/mcp_server.py /path/to/parquet
+python tests/sample_data.py sample_data/
+python tools/mcp_server.py sample_data/
 ```
+
+The server then waits for an agent to connect. See [Use it with agents](#use-it-with-agents).
+
+## Connect your data
+
+**Do not commit real data or internal names if this repo is public.** Parquet files are ignored by git, but the column names you put in the YAML are not.
+
+1. Put one Parquet file per table in a folder. Name each file after its table, such as `assets.parquet`.
+2. Where your column names differ, change the field's `expression` in the semantic model. Keep the field `name`, so metrics, joins and the mapping still work.
+3. Give every table a file. If you have no data for one, use an empty file with the right columns.
+4. Check the data:
+
+```sh
+pip install -r tests/requirements.txt
+DATA_DIR=/path/to/parquet pytest tests/test_model.py
+```
+
+This finds duplicate keys, broken joins, unknown classification values and missing required links. `source` in the semantic model is only a label for other tools; the scripts here use the file names.
+
+### Your taxonomy
+
+The taxonomy is the `assets` table, with one row per asset. Every price, supply and deployment record links to it through `asset_id`.
+
+| Column | What to put in it |
+|---|---|
+| `asset_id` | A stable identifier of your own. Never use the ticker. |
+| `symbol`, `asset_name` | Display names |
+| `asset_class` | One of the classes listed under `AssetClass` in the ontology |
+| `peg_currency`, `peg_mechanism` | Required for stablecoins, otherwise empty |
+| `fund_id` | Required for tokenized fund shares, otherwise empty |
+| `dti_code`, `supply_policy`, `issuer_entity_id` | Optional |
+
+To use your own classes, change `AssetClass` and the subtypes in the ontology, then the metrics that filter on a class.
+
+**Coverage is not enforced yet.** The check above reports daily records for assets that are missing from the taxonomy. The agent server does not block them, so their values would still count in totals. Fix anything the check reports before relying on a total.
+
+## Use it with agents
+
+The MCP server gives agents the ontology and the metrics. Agents choose metrics, fields and filters by name. They cannot send SQL or change data.
 
 For Claude Desktop, add this to its configuration file. Use full paths, and the Python you installed the packages into.
 
@@ -64,9 +104,9 @@ boring-semantic-layer builds and runs the queries. Our YAML stays the only place
 
 ### Test an agent
 
-1. Run `python tests/sample_data.py sample_data/` and connect the agent to `sample_data/`.
-2. Run `python tools/score_answers.py --questions` and give the agent the questions.
-3. Save its answers as JSON and run `python tools/score_answers.py answers.json`.
+1. Connect the agent to `sample_data/` from the quick start.
+2. Run `python tools/score_answers.py --questions` and give the agent the questions. There are 19 to answer and 3 it must refuse.
+3. Save its answers as JSON, in the format described at the top of `tools/score_answers.py`, and run `python tools/score_answers.py answers.json`.
 
 Do not let the agent see `evals/`, which holds the answers. Add questions about your own data, with answers you have checked.
 
@@ -82,13 +122,13 @@ export NEO4J_URI=neo4j+s://your-host NEO4J_USERNAME=neo4j NEO4J_PASSWORD=your-pa
 python tools/load_neo4j.py /path/to/parquet
 ```
 
-To try it without your own data, run `python tests/sample_data.py sample_data/` and use `sample_data/` as the folder.
+To try it first, use the `sample_data/` folder from the quick start.
 
 - Use a database set aside for this graph. Set `NEO4J_DATABASE` if it is not the default one.
 - You can run the loader again at any time. It updates nodes and removes links it made earlier that are no longer in the data.
 - Nodes that have left the data are kept and reported. `--prune` deletes them, along with every link attached to them.
 - `graph/queries.yaml` has six example queries. They are also in `graph/digital_assets.graph.yaml` as tools for agents.
-- After changing the ontology or queries, run `python tools/build_graph_model.py`.
+- After changing the queries or the ontology, run `python tools/build_graph_model.py`.
 
 ## Design choices
 
@@ -100,22 +140,32 @@ To try it without your own data, run `python tests/sample_data.py sample_data/` 
 - **Company roles are relationships.** One company can be issuer, manager and transfer agent at once.
 - **A fund's transfer agent is optional**, because some funds do not disclose one.
 
+## What is in the repo
+
+| Path | What it holds |
+|---|---|
+| `digital_assets.*.yaml` | The ontology, semantic model and mapping |
+| `evals/` | Verified questions for testing agents |
+| `graph/` | Neo4j model, constraints and example queries |
+| `tools/` | Agent server, Neo4j loader and scoring |
+| `tests/` | Fictional sample data and automated checks |
+
+`graph/digital_assets.graph.yaml` and `graph/constraints.cypher` are generated. Change the ontology instead, then run `python tools/build_graph_model.py`.
+
 ## Run the tests
 
 ```sh
-pip install -r tests/requirements.txt
+pip install -r tests/requirements.txt -r requirements-agent.txt
+npm install --prefix tests
 pytest tests
 ```
 
-The Neo4j validator and parser checks need Node.js: run `npm install --prefix tests` first. The agent tests need `pip install -r requirements-agent.txt`. The file format check needs a copy of the Ossie validators. All of these are skipped if not set up.
-
-```sh
-OSSIE_DIR=/path/to/ossie pytest tests                # file format validators
-```
+The `npm` step needs Node.js and adds Neo4j's own validator and parser. Without it, or without the agent packages, those checks are skipped. The file format check is also skipped unless `OSSIE_DIR` points to a copy of the Ossie validators.
 
 ## Known limits
 
 - Tested on fictional data only, not on market data.
+- Coverage is not enforced: see [Your taxonomy](#your-taxonomy).
 - Each asset has one primary class, so a token used for both governance and fees needs a judgement call.
 - Not covered: NFTs, derivatives positions, order books, wallets and individual transactions.
 - The loader has run against FalkorDB, and its Cypher passes Neo4j's own parser. It has not yet run against a Neo4j server.
