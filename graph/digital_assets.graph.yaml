@@ -22,7 +22,6 @@ nodes:
       registered_in:
         type: "STRING"
         description: "Country of registration as an ISO 3166-1 alpha-2 code."
-    reference: "https://www.omg.org/spec/Commons/Organizations/LegalEntity"
     constraints:
       LegalEntity_key:
         type: "UNIQUE"
@@ -57,7 +56,6 @@ nodes:
         - "PROOF_OF_AUTHORITY"
         - "ROLLUP"
         - "OTHER"
-    reference: "http://ethon.consensys.net/Blockchain"
     constraints:
       Blockchain_key:
         type: "UNIQUE"
@@ -133,7 +131,6 @@ nodes:
         - "CRYPTO_BACKED"
         - "ASSET_BACKED"
         - "ALGORITHMIC"
-    reference: "https://spec.edmcouncil.org/fibo/ontology/FND/OwnershipAndControl/Ownership/DigitalAsset"
     constraints:
       DigitalAsset_key:
         type: "UNIQUE"

@@ -1,6 +1,4 @@
-# Digital assets ontology, in Apache Ossie ontology format.
-# iri = same concept in a public vocabulary. skos:closeMatch = similar, not identical.
-# See ATTRIBUTION.md for sources.
+# Digital assets ontology: what things are and how they relate.
 
 version: 0.3.0.dev0
 name: digital_assets
@@ -9,18 +7,6 @@ ai_context:
   instructions: Use this to learn what a term means and how things relate, then use digital_assets.semantic_model.yaml
     for tables and metrics. Subtypes such as Stablecoin are derived from classification values, so filter on those
     values. Wrapped, bridged and liquid staking assets are claims on another asset; do not add them to their underlying.
-prefixes:
-  fibo-own: https://spec.edmcouncil.org/fibo/ontology/FND/OwnershipAndControl/Ownership/
-  fibo-cur: https://spec.edmcouncil.org/fibo/ontology/FND/Accounting/CurrencyAmount/
-  fibo-fi: https://spec.edmcouncil.org/fibo/ontology/FBC/FinancialInstruments/FinancialInstruments/
-  fibo-fund: https://spec.edmcouncil.org/fibo/ontology/SEC/Funds/Funds/
-  cmns-org: https://www.omg.org/spec/Commons/Organizations/
-  tok: http://purl.org/token-ontology.owl#
-  defi: urn:absolute:purl.org/DeFiApplications.owl#
-  ethon: http://ethon.consensys.net/
-  erc20: http://ethon.consensys.net/ERC20/
-  skos: http://www.w3.org/2004/02/skos/core#
-  dct: http://purl.org/dc/terms/
 concepts:
 
   # ---- Value types: assets ---------------------------------------------------
@@ -30,30 +16,21 @@ concepts:
     description: Stable internal identifier of a digital asset. The only safe key to join on; ticker symbols are
       not unique.
     extends: [String]
-    annotations:
-      dct:source: Vizanix-Team/Atlas
 
   - name: AssetSymbol
     type: ValueType
     description: Display ticker. Two different assets may share one, so never join on it.
     extends: [String]
-    annotations:
-      skos:closeMatch: ['tok:Symbol']
-      dct:source: Vizanix-Team/Atlas
 
   - name: AssetName
     type: ValueType
     description: Full name of a digital asset.
     extends: [String]
-    annotations:
-      skos:closeMatch: ['tok:Name']
 
   - name: DtiCode
     type: ValueType
     description: Digital Token Identifier code assigned under ISO 24165.
     extends: [String]
-    annotations:
-      skos:closeMatch: ['fibo-own:DigitalTokenIdentifier']
 
   - name: AssetClass
     type: ValueType
@@ -79,8 +56,6 @@ concepts:
     requires:
       - PegMechanism == 'FIAT_BACKED' OR PegMechanism == 'CRYPTO_BACKED' OR PegMechanism == 'ASSET_BACKED' OR
         PegMechanism == 'ALGORITHMIC'
-    annotations:
-      dct:source: rpi-scales/DeFi-Ontology
 
   - name: SupplyPolicy
     type: ValueType
@@ -90,15 +65,11 @@ concepts:
     requires:
       - SupplyPolicy == 'FIXED' OR SupplyPolicy == 'INFLATIONARY' OR SupplyPolicy == 'DEFLATIONARY' OR SupplyPolicy
         == 'ELASTIC'
-    annotations:
-      dct:source: rpi-scales/DeFi-Ontology
 
   - name: CurrencyCode
     type: ValueType
     description: 'Reference unit for a peg: an ISO 4217 code such as USD, or XAU for gold.'
     extends: [String]
-    annotations:
-      skos:closeMatch: ['fibo-cur:Currency']
 
   # ---- Value types: blockchains ----------------------------------------------
 
@@ -129,23 +100,16 @@ concepts:
     requires:
       - ConsensusMechanism == 'PROOF_OF_WORK' OR ConsensusMechanism == 'PROOF_OF_STAKE' OR ConsensusMechanism
         == 'PROOF_OF_AUTHORITY' OR ConsensusMechanism == 'ROLLUP' OR ConsensusMechanism == 'OTHER'
-    annotations:
-      skos:closeMatch: ['tok:ProofType']
 
   - name: ContractAddress
     type: ValueType
     description: Address, mint or issuer reference of a token on one blockchain.
     extends: [String]
-    annotations:
-      skos:closeMatch: ['tok:SmartContractAddress']
-      dct:source: Consensys/EthOn
 
   - name: TokenStandard
     type: ValueType
     description: Technical standard a deployment follows, such as ERC-20, ERC-721, ERC-1155, ERC-4626 or SPL.
     extends: [String]
-    annotations:
-      dct:source: rpi-scales/DeFi-Ontology
 
   # ---- Value types: legal entities -------------------------------------------
 
@@ -175,15 +139,11 @@ concepts:
     type: ValueType
     description: Slug of a protocol including its version, for example name-v3.
     extends: [String]
-    annotations:
-      dct:source: messari/subgraphs
 
   - name: ProtocolName
     type: ValueType
     description: Display name of a protocol including its version.
     extends: [String]
-    annotations:
-      dct:source: messari/subgraphs
 
   - name: ProtocolType
     type: ValueType
@@ -196,8 +156,6 @@ concepts:
       - ProtocolType == 'EXCHANGE' OR ProtocolType == 'LENDING' OR ProtocolType == 'YIELD' OR ProtocolType ==
         'BRIDGE' OR ProtocolType == 'DERIVATIVES' OR ProtocolType == 'LIQUID_STAKING' OR ProtocolType == 'ORACLE'
         OR ProtocolType == 'GENERIC'
-    annotations:
-      dct:source: messari/subgraphs (EXCHANGE, LENDING, YIELD, BRIDGE, GENERIC); others added here
 
   - name: PermissionType
     type: ValueType
@@ -206,15 +164,11 @@ concepts:
     extends: [String]
     requires:
       - PermissionType == 'PERMISSIONLESS' OR PermissionType == 'PERMISSIONED' OR PermissionType == 'WHITELIST_ONLY'
-    annotations:
-      dct:source: messari/subgraphs
 
   - name: PoolId
     type: ValueType
     description: Stable identifier of a pool or market inside a protocol.
     extends: [String]
-    annotations:
-      dct:source: messari/subgraphs
 
   - name: PoolType
     type: ValueType
@@ -223,8 +177,6 @@ concepts:
     extends: [String]
     requires:
       - PoolType == 'LIQUIDITY' OR PoolType == 'LENDING' OR PoolType == 'VAULT'
-    annotations:
-      dct:source: messari/subgraphs
 
   # ---- Value types: tokenized funds ------------------------------------------
 
@@ -247,8 +199,6 @@ concepts:
     requires:
       - FundRegime == 'REGISTERED_40_ACT' OR FundRegime == 'PRIVATE_3C7' OR FundRegime == 'PRIVATE_3C1' OR FundRegime
         == 'NON_US' OR FundRegime == 'OTHER'
-    annotations:
-      dct:source: vinayak99-ai/tawork
 
   - name: EligibleInvestor
     type: ValueType
@@ -259,8 +209,6 @@ concepts:
     requires:
       - EligibleInvestor == 'RETAIL' OR EligibleInvestor == 'ACCREDITED_INVESTOR' OR EligibleInvestor == 'QUALIFIED_PURCHASER'
         OR EligibleInvestor == 'INSTITUTIONAL'
-    annotations:
-      dct:source: vinayak99-ai/tawork
 
   - name: LedgerRole
     type: ValueType
@@ -270,8 +218,6 @@ concepts:
     extends: [String]
     requires:
       - LedgerRole == 'PRIMARY' OR LedgerRole == 'INTEGRATED' OR LedgerRole == 'SECONDARY' OR LedgerRole == 'UNDISCLOSED'
-    annotations:
-      dct:source: vinayak99-ai/tawork
 
   # ---- Value types: security incidents ---------------------------------------
 
@@ -291,9 +237,6 @@ concepts:
       - AttackVector == 'SMART_CONTRACT_BUG' OR AttackVector == 'FLASH_LOAN' OR AttackVector == 'PRICE_MANIPULATION'
         OR AttackVector == 'TRANSACTION_ORDERING' OR AttackVector == 'GOVERNANCE' OR AttackVector == 'KEY_COMPROMISE'
         OR AttackVector == 'OTHER'
-    annotations:
-      skos:closeMatch: ['defi:DeFi_Vulnerability']
-      dct:source: rpi-scales/DeFi-Ontology; KEY_COMPROMISE and OTHER added here
 
   # ---- Value types: measures -------------------------------------------------
 
@@ -334,7 +277,6 @@ concepts:
     type: EntityType
     description: Organisation that can hold rights and obligations. Issuer, transfer agent, custodian, administrator
       and manager are roles it plays, modelled as relationships rather than subtypes.
-    iri: cmns-org:LegalEntity
     identify_by: [entity_id]
     relationships:
       - name: entity_id
@@ -365,7 +307,6 @@ concepts:
   - name: Blockchain
     type: EntityType
     description: Distributed ledger on which assets and protocols run.
-    iri: ethon:Blockchain
     identify_by: [chain_id]
     relationships:
       - name: chain_id
@@ -411,7 +352,7 @@ concepts:
           - '{Blockchain} charges fees in {DigitalAsset}'
           - '{DigitalAsset} pays fees on {Blockchain}'
         annotations:
-          neo4j:type: CHARGES_FEES_IN
+          graph_type: CHARGES_FEES_IN
 
   - name: Layer2Blockchain
     type: EntityType
@@ -426,7 +367,6 @@ concepts:
     type: EntityType
     description: Asset that exists in digital form, or digitally represents another asset. One economic asset
       is one DigitalAsset, however many blockchains it is deployed on.
-    iri: fibo-own:DigitalAsset
     identify_by: [asset_id]
     relationships:
       - name: asset_id
@@ -481,8 +421,6 @@ concepts:
         multiplicity: ManyToOne
         verbalizes:
           - '{DigitalAsset} is designed to track {CurrencyCode}'
-        annotations:
-          dct:source: Vizanix-Team/Atlas
       - name: peg_mechanism
         roles:
           - concept: PegMechanism
@@ -506,8 +444,6 @@ concepts:
           - DigitalAsset <> underlying
         verbalizes:
           - '{DigitalAsset} is a wrapped form of {DigitalAsset:underlying}'
-        annotations:
-          dct:source: Vizanix-Team/Atlas
       - name: bridged_from
         roles:
           - concept: DigitalAsset
@@ -517,8 +453,6 @@ concepts:
           - DigitalAsset <> underlying
         verbalizes:
           - '{DigitalAsset} is a bridged form of {DigitalAsset:underlying}'
-        annotations:
-          dct:source: Vizanix-Team/Atlas
       - name: staking_receipt_for
         roles:
           - concept: DigitalAsset
@@ -555,7 +489,6 @@ concepts:
   - name: NativeCoin
     type: EntityType
     description: Asset built into a blockchain and used to pay its fees.
-    iri: tok:Coin
     extends: [DigitalAsset]
     derived_by:
       - DigitalAsset.asset_class == 'NATIVE_COIN'
@@ -563,7 +496,6 @@ concepts:
   - name: Stablecoin
     type: EntityType
     description: Asset designed to hold a stable value against a reference.
-    iri: tok:StableCoin
     extends: [DigitalAsset]
     derived_by:
       - DigitalAsset.asset_class == 'STABLECOIN'
@@ -580,9 +512,6 @@ concepts:
       - DigitalAsset.asset_class == 'TOKENIZED_FUND'
     requires:
       - TokenizedFundShare.share_of
-    annotations:
-      skos:closeMatch: ['fibo-fund:FundUnit']
-      dct:source: vinayak99-ai/tawork
 
   - name: SecurityToken
     type: EntityType
@@ -590,13 +519,10 @@ concepts:
     extends: [DigitalAsset]
     derived_by:
       - DigitalAsset.asset_class == 'SECURITY_TOKEN'
-    annotations:
-      skos:closeMatch: ['tok:Security', 'fibo-fi:Security']
 
   - name: GovernanceToken
     type: EntityType
     description: Asset carrying voting rights over a protocol.
-    iri: tok:Governance
     extends: [DigitalAsset]
     derived_by:
       - DigitalAsset.asset_class == 'GOVERNANCE'
@@ -604,7 +530,6 @@ concepts:
   - name: UtilityToken
     type: EntityType
     description: Asset giving access to a product or service.
-    iri: tok:Utility
     extends: [DigitalAsset]
     derived_by:
       - DigitalAsset.asset_class == 'UTILITY'
@@ -618,8 +543,6 @@ concepts:
       - DigitalAsset.asset_class == 'WRAPPED'
     requires:
       - WrappedAsset.wraps OR WrappedAsset.bridged_from
-    annotations:
-      dct:source: Vizanix-Team/Atlas
 
   - name: LiquidStakingToken
     type: EntityType
@@ -635,7 +558,6 @@ concepts:
   - name: FiatBackedStablecoin
     type: EntityType
     description: Stablecoin whose peg mechanism is FIAT_BACKED.
-    iri: tok:Fiat-collateralized
     extends: [Stablecoin]
     derived_by:
       - Stablecoin.peg_mechanism == 'FIAT_BACKED'
@@ -643,7 +565,6 @@ concepts:
   - name: CryptoBackedStablecoin
     type: EntityType
     description: Stablecoin whose peg mechanism is CRYPTO_BACKED.
-    iri: tok:Crypto-collateralized
     extends: [Stablecoin]
     derived_by:
       - Stablecoin.peg_mechanism == 'CRYPTO_BACKED'
@@ -651,7 +572,6 @@ concepts:
   - name: AssetBackedStablecoin
     type: EntityType
     description: Stablecoin whose peg mechanism is ASSET_BACKED.
-    iri: tok:Asset-collateralized
     extends: [Stablecoin]
     derived_by:
       - Stablecoin.peg_mechanism == 'ASSET_BACKED'
@@ -659,7 +579,6 @@ concepts:
   - name: AlgorithmicStablecoin
     type: EntityType
     description: Stablecoin whose peg mechanism is ALGORITHMIC.
-    iri: tok:Algorithmic
     extends: [Stablecoin]
     derived_by:
       - Stablecoin.peg_mechanism == 'ALGORITHMIC'
@@ -682,7 +601,7 @@ concepts:
         verbalizes:
           - '{TokenDeployment} lives on {Blockchain}'
         annotations:
-          neo4j:type: ON_BLOCKCHAIN
+          graph_type: ON_BLOCKCHAIN
       - name: contract_address
         roles:
           - concept: ContractAddress
@@ -697,7 +616,7 @@ concepts:
           - '{TokenDeployment} is a deployment of {DigitalAsset}'
           - '{DigitalAsset} is deployed as {TokenDeployment}'
         annotations:
-          neo4j:type: DEPLOYMENT_OF
+          graph_type: DEPLOYMENT_OF
       - name: token_standard
         roles:
           - concept: TokenStandard
@@ -711,8 +630,6 @@ concepts:
         multiplicity: ManyToOne
         verbalizes:
           - '{TokenDeployment} had a supply on {Date} of {TokenQuantity}'
-    annotations:
-      skos:closeMatch: ['ethon:ContractAccount', 'erc20:ERC20Token']
 
   # ---- Protocols and pools ---------------------------------------------------
 
@@ -766,8 +683,6 @@ concepts:
         multiplicity: ManyToOne
         verbalizes:
           - '{Protocol} held deposits on {Date} worth {UsdAmount}'
-        annotations:
-          dct:source: messari/subgraphs
       - name: total_revenue_on
         roles:
           - concept: Date
@@ -775,8 +690,6 @@ concepts:
         multiplicity: ManyToOne
         verbalizes:
           - '{Protocol} generated total revenue on {Date} of {UsdAmount}'
-        annotations:
-          dct:source: messari/subgraphs
       - name: protocol_revenue_on
         roles:
           - concept: Date
@@ -784,8 +697,6 @@ concepts:
         multiplicity: ManyToOne
         verbalizes:
           - '{Protocol} kept revenue on {Date} of {UsdAmount}'
-        annotations:
-          dct:source: messari/subgraphs
       - name: active_accounts_on
         roles:
           - concept: Date
@@ -793,15 +704,10 @@ concepts:
         multiplicity: ManyToOne
         verbalizes:
           - '{Protocol} was used on {Date} by {AccountCount}'
-        annotations:
-          dct:source: messari/subgraphs
-    annotations:
-      skos:closeMatch: ['defi:DeFiApplication']
 
   - name: DecentralizedExchange
     type: EntityType
     description: Protocol for spot trading without a central operator.
-    iri: defi:Decentralized_Exchange
     extends: [Protocol]
     derived_by:
       - Protocol.protocol_type == 'EXCHANGE'
@@ -809,7 +715,6 @@ concepts:
   - name: LendingProtocol
     type: EntityType
     description: Protocol for lending and borrowing.
-    iri: defi:MoneyMarket
     extends: [Protocol]
     derived_by:
       - Protocol.protocol_type == 'LENDING'
@@ -820,8 +725,6 @@ concepts:
     extends: [Protocol]
     derived_by:
       - Protocol.protocol_type == 'YIELD'
-    annotations:
-      skos:closeMatch: ['defi:Portfolio_Management']
 
   - name: BridgeProtocol
     type: EntityType
@@ -833,7 +736,6 @@ concepts:
   - name: OracleProtocol
     type: EntityType
     description: Protocol that supplies external data on-chain.
-    iri: defi:Oracle
     extends: [Protocol]
     derived_by:
       - Protocol.protocol_type == 'ORACLE'
@@ -865,7 +767,7 @@ concepts:
           - '{Pool} belongs to {Protocol}'
           - '{Protocol} operates {Pool}'
         annotations:
-          neo4j:type: BELONGS_TO
+          graph_type: BELONGS_TO
       - name: blockchain
         roles:
           - concept: Blockchain
@@ -873,7 +775,7 @@ concepts:
         verbalizes:
           - '{Pool} runs on {Blockchain}'
         annotations:
-          neo4j:type: ON_BLOCKCHAIN
+          graph_type: ON_BLOCKCHAIN
       - name: accepts
         roles:
           - concept: DigitalAsset
@@ -887,8 +789,6 @@ concepts:
         multiplicity: ManyToOne
         verbalizes:
           - '{Pool} held deposits on {Date} worth {UsdAmount}'
-    annotations:
-      dct:source: messari/subgraphs
 
   - name: LiquidityPool
     type: EntityType
@@ -896,8 +796,6 @@ concepts:
     extends: [Pool]
     derived_by:
       - Pool.pool_type == 'LIQUIDITY'
-    annotations:
-      dct:source: messari/subgraphs
 
   - name: LendingMarket
     type: EntityType
@@ -905,8 +803,6 @@ concepts:
     extends: [Pool]
     derived_by:
       - Pool.pool_type == 'LENDING'
-    annotations:
-      dct:source: messari/subgraphs
 
   # ---- Tokenized funds -------------------------------------------------------
 
@@ -968,7 +864,7 @@ concepts:
           - '{TokenizedFund} uses transfer agent {LegalEntity:transfer_agent}'
           - '{LegalEntity:transfer_agent} keeps the shareholder record of {TokenizedFund}'
         annotations:
-          neo4j:type: HAS_TRANSFER_AGENT
+          graph_type: HAS_TRANSFER_AGENT
       - name: administrator
         roles:
           - concept: LegalEntity
@@ -977,7 +873,7 @@ concepts:
         verbalizes:
           - '{TokenizedFund} is administered by {LegalEntity:administrator}'
         annotations:
-          neo4j:type: ADMINISTERED_BY
+          graph_type: ADMINISTERED_BY
       - name: custodian
         roles:
           - concept: LegalEntity
@@ -986,7 +882,7 @@ concepts:
         verbalizes:
           - '{TokenizedFund} keeps its assets with {LegalEntity:custodian}'
         annotations:
-          neo4j:type: HAS_CUSTODIAN
+          graph_type: HAS_CUSTODIAN
       - name: nav_per_share_on
         roles:
           - concept: Date
@@ -1008,9 +904,6 @@ concepts:
         multiplicity: ManyToOne
         verbalizes:
           - '{TokenizedFund} had a seven-day net yield on {Date} of {AnnualRate}'
-    annotations:
-      skos:closeMatch: ['fibo-fund:CollectiveInvestmentVehicle']
-      dct:source: vinayak99-ai/tawork
 
   # ---- Security incidents ----------------------------------------------------
 
@@ -1035,7 +928,7 @@ concepts:
           - '{SecurityIncident} affected {Protocol}'
           - '{Protocol} suffered {SecurityIncident}'
         annotations:
-          neo4j:type: AFFECTED
+          graph_type: AFFECTED
       - name: occurred_on
         roles:
           - concept: Date

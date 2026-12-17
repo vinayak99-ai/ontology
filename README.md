@@ -12,8 +12,6 @@ A shared vocabulary for digital asset research, written so that AI agents and pe
 | `tools/` | MCP server for agents, and scripts for Neo4j and scoring |
 | `tests/` | Fictional sample data and checks for all three files |
 
-The files use the [Apache Ossie](https://github.com/apache/ossie) format, version `0.3.0.dev0`. That version is unreleased, so expect small changes to the format.
-
 ## Connect your data
 
 Table and column names are generic placeholders. For each table in the semantic model:
@@ -62,7 +60,7 @@ For Claude Desktop, add this to its configuration file. Use full paths, and the 
 
 Results carry notes about overlapping groups, shared tickers and missing data on the last date.
 
-[boring-semantic-layer](https://github.com/boringdata/boring-semantic-layer) builds and runs the queries. Our YAML stays the only place where metrics are defined. Metrics with new kinds of SQL may need a small addition to `to_ibis` in `tools/semantic_layer.py`.
+boring-semantic-layer builds and runs the queries. Our YAML stays the only place where metrics are defined. Metrics with new kinds of SQL may need a small addition to `to_ibis` in `tools/semantic_layer.py`.
 
 ### Test an agent
 
@@ -109,11 +107,10 @@ pip install -r tests/requirements.txt
 pytest tests
 ```
 
-The Neo4j validator and parser checks need Node.js: run `npm install --prefix tests` first. The agent tests need `pip install -r requirements-agent.txt`. Two other checks need clones of public repositories. All of these are skipped if not set up.
+The Neo4j validator and parser checks need Node.js: run `npm install --prefix tests` first. The agent tests need `pip install -r requirements-agent.txt`. The file format check needs a copy of the Ossie validators. All of these are skipped if not set up.
 
 ```sh
-OSSIE_DIR=/path/to/ossie pytest tests                # official Ossie validators
-SOURCES_DIR=/path/to/clones pytest tests             # public identifiers exist in their source
+OSSIE_DIR=/path/to/ossie pytest tests                # file format validators
 ```
 
 ## Known limits
@@ -127,5 +124,3 @@ SOURCES_DIR=/path/to/clones pytest tests             # public identifiers exist 
 - Agent package versions are pinned. boring-semantic-layer is at version 0.3 and does not work with DuckDB 2.0.
 - The MCP server runs locally over standard input and output, and has no user login or permissions of its own.
 - `tools/engine.py` is a small query runner, not a production engine.
-
-Sources and licences are in [ATTRIBUTION.md](ATTRIBUTION.md).

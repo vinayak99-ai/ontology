@@ -1,4 +1,4 @@
-# Digital assets semantic model, in Apache Ossie core format.
+# Digital assets semantic model: tables, joins and metrics.
 # To connect your own data, change each dataset source and the field expressions; keep the names.
 
 version: 0.3.0.dev0

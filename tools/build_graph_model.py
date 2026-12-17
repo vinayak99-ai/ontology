@@ -38,7 +38,7 @@ class Graph:
                 if len(roles) != 1:
                     self.left_out.append(f"{c['name']}.{r['name']}")
                 elif self.is_entity(roles[0]["concept"]):
-                    self.links[(c["name"], r["name"])] = (r.get("annotations", {}).get("neo4j:type", r["name"].upper()), roles[0]["concept"])
+                    self.links[(c["name"], r["name"])] = (r.get("annotations", {}).get("graph_type", r["name"].upper()), roles[0]["concept"])
                 else:
                     self.properties[c["name"]][r["name"]] = roles[0]["concept"]
         names = [self.ontology["name"], *self.concepts, *(t for t, _ in self.links.values())]
@@ -50,10 +50,6 @@ class Graph:
     def key_property(self, concept, relationship):
         player = next(r for r in concept["relationships"] if r["name"] == relationship)["roles"][0]["concept"]
         return self.concepts[player]["identify_by"][0] if self.is_entity(player) else relationship
-
-    def iri(self, name):
-        prefix, _, local = name.partition(":")
-        return self.ontology["prefixes"].get(prefix, prefix + ":") + local
 
     def property(self, player):
         base, concept = player, self.concepts.get(player, {})
@@ -80,8 +76,6 @@ class Graph:
                 props[k] = self.property(player if not self.is_entity(player) else self.properties[player][k])
             props.update({p: self.property(v) for p, v in self.properties[name].items() if p not in props})
             node = {"labels": labels, "description": c["description"], "properties": props}
-            if "iri" in c:
-                node["reference"] = self.iri(c["iri"])
             node["constraints"] = {f"{name}_key": {"type": "UNIQUE", "properties": keys, "name": f"{name}_key"}}
             if name in self.subtypes:
                 node["extensions"] = {"custom": {"subtypes": {s: {"description": self.concepts[s]["description"], "derived_by": self.concepts[s]["derived_by"][0]} for s in self.subtypes[name]}}}
