@@ -296,3 +296,13 @@ refusals:
     question: What is fund AUM by protocol type?
     call: {metrics: [fund_aum], group_by: [protocols.protocol_type]}
     reason: cannot be used with
+
+  - id: asset_not_covered
+    question: What is the market cap of the asset with ticker GHOST?
+    call: {metrics: [market_cap], filters: [{field: assets.symbol, value: GHOST}]}
+    reason: Not in our coverage
+
+  - id: one_asset_not_covered
+    question: Compare trading volume for asset usdx and asset ghostcoin.
+    call: {metrics: [asset_volume], group_by: [assets.asset_id], filters: [{field: assets.asset_id, op: in, value: [usdx, ghostcoin]}]}
+    reason: Not in our coverage

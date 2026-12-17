@@ -115,6 +115,33 @@ def test_filter_values_are_never_run_as_sql(layer):
     assert layer.query(["tvl"], filters=[{"field": "protocols.protocol_type", "value": "x' OR '1'='1"}])["rows"] in ([], [{"tvl": None}])
 
 
+def test_uncovered_assets_never_count(layer, tmp_path):
+    t = sample_data.TABLES
+    ghost = [("ghost", *r[1:]) for r in t["asset_daily"][1] if r[0] == "ald"]
+    extra = changed(
+        tmp_path, asset_daily=t["asset_daily"][1] + ghost, pool_assets=t["pool_assets"][1] + [("p-ald-usdx", "ghost")],
+        token_deployments=t["token_deployments"][1] + [("alder", "sample-9", "ghost", "ERC-20")],
+        deployment_daily=t["deployment_daily"][1] + [("alder", "sample-9", "2026-01-02", 10**9, 10**9, 1), ("birch", "no-such-token", "2026-01-02", 10**9, 10**9, 1)])
+    for name in layer.metrics:
+        assert extra.query([name])["rows"] == layer.query([name])["rows"], name
+    assert any("1 item(s) in asset_daily are not on the list" in n for n in extra.query(["market_cap"])["notes"])
+    assert "ghost" not in {r["pool_assets.asset_id"] for r in extra.query(["pool_tvl"], ["pool_assets.asset_id"])["rows"]}
+    assert "ghost" not in extra.values("market_cap", "assets.asset_id")["values"]
+
+
+def test_resolve_asset(layer):
+    status = lambda name: layer.resolve_asset(name)["status"]
+    assert layer.resolve_asset(" ald ")["asset"]["asset_id"] == "ald"
+    assert status("Wrapped Birch") == "covered" and status("sample-3") == "covered"
+    assert status("EURX") == "covered"
+    assert {a["asset_id"] for a in layer.resolve_asset("USDX")["matches"]} == {"usdx", "usdx-old"}, "a shared ticker is never guessed"
+    exact = layer.resolve_asset("usdx")
+    assert exact["asset"]["asset_id"] == "usdx" and exact["also_called_this"][0]["asset_id"] == "usdx-old"
+    assert status("Ghostcoin") == status("") == status("' OR 1=1 --") == "not_covered"
+    near = layer.resolve_asset("birch")
+    assert near["status"] == "not_covered" and {a["asset_id"] for a in near["similar_names"]} == {"bir", "wbir"}
+
+
 def test_scoring():
     right = {q["id"]: q["answer"][::-1] for q in SUITE["questions"]} | {q["id"]: "refused" for q in SUITE["refusals"]}
     assert all(score(right, SUITE).values())
@@ -130,9 +157,9 @@ def test_mcp_server(folder):
 
     async def go():
         async with Client(build(folder)) as client:
-            call = lambda name, **args: client.call_tool(name, args)
+            call = lambda tool, /, **args: client.call_tool(tool, args)
             tools = {t.name for t in await client.list_tools()}
-            assert tools == {"list_metrics", "describe_metric", "lookup_term", "list_values", "query_metrics", "compare_periods"}
+            assert tools == {"resolve_asset", "list_metrics", "describe_metric", "lookup_term", "list_values", "query_metrics", "compare_periods"}
             assert "avg_tvl" in (await call("list_metrics", search="total value locked")).data["metrics"]
             about = (await call("describe_metric", metric="pool_tvl")).data
             assert about["over_time"] == "period_end" and "pool_assets.asset_id" in about["overlapping_fields"]
@@ -141,6 +168,7 @@ def test_mcp_server(folder):
             assert term[0]["name"] == "Stablecoin" and "peg" not in term[0]["name"].lower()
             assert "fund_aum" in (await call("lookup_term", term="AUM")).data["metrics"]
             assert (await call("list_values", metric="fund_aum", field="fund_custodian.entity_name", search="custody")).data["values"] == ["Sample Custody Bank"]
+            assert (await call("resolve_asset", name="Sample Euro")).data["asset"]["asset_id"] == "eurx"
             many = [call("query_metrics", metrics=["tvl"], filters=[{"field": "protocols.protocol_type", "value": "LENDING"}]) for _ in range(12)]
             assert all(r.data["rows"] == [{"tvl": 5000.0}] for r in await asyncio.gather(*many))
             change = (await call("compare_periods", metrics=["tvl"], current_start="2026-01-02", current_end="2026-01-02", previous_start="2026-01-01", previous_end="2026-01-01")).data

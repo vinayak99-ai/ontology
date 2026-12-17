@@ -77,10 +77,82 @@ class SemanticLayer:
         for name, d in self.datasets.items():
             path = str(Path(data_dir).resolve() / f"{name}.parquet").replace("'", "''")
             cast = lambda f: f"CAST({f['expression']['sql']} AS DOUBLE)" if f["datatype"] == "Decimal" else f["expression"]["sql"]
-            self.con.raw_sql(f"CREATE VIEW {name} AS SELECT {', '.join(f'{cast(f)} AS {f['name']}' for f in d['fields'])} FROM read_parquet('{path}')")
+            self.con.raw_sql(f"CREATE VIEW {name}__all AS SELECT {', '.join(f'{cast(f)} AS {f['name']}' for f in d['fields'])} FROM read_parquet('{path}')")
+        for name in self.datasets:
+            self._restrict_to_coverage(name)
             self.tables[name] = self.con.table(name)
         self.joins = {b: self._joins(b) for b in set(self.base.values())}
         self.links = {b: self._links(b) for b in set(self.base.values())}
+
+    # ---- Coverage -------------------------------------------------------------
+    def _coverage_link(self, name):
+        """The relationship that ties each row of a table to one covered asset, if there is one."""
+        for r in self.model["relationships"]:
+            if r["from"] == name and r["from_columns"] == r["to_columns"] and (r["to"] == "assets" or self._coverage_link(r["to"])):
+                return r
+        return None
+
+    def _restrict_to_coverage(self, name):
+        """The assets table is the coverage list. Rows about any other asset are hidden from every query."""
+        if name in self.con.list_tables():
+            return
+        r, where = self._coverage_link(name), ""
+        if r:
+            self._restrict_to_coverage(r["to"])
+            where = f" t WHERE EXISTS (SELECT 1 FROM {r['to']} c WHERE " + " AND ".join(f"c.{k} = t.{k}" for k in r["to_columns"]) + ")"
+        self.con.raw_sql(f"CREATE VIEW {name} AS SELECT * FROM {name}__all{where}")
+
+    def asset_count(self):
+        return int(self.tables["assets"].count().execute())
+
+    def _coverage_notes(self, base):
+        if self._coverage_link(base):
+            key = [k for k in self.datasets[base]["primary_key"] if k != "date"]
+            hidden = self.con.table(f"{base}__all").select(*key).distinct().anti_join(self.tables[base].select(*key).distinct(), key).count().execute()
+            note = f"Covers only the {self.asset_count()} assets on our list, not the whole market."
+            return [note + (f" {hidden} item(s) in {base} are not on the list and were left out." if hidden else "")]
+        if base in ("protocol_daily", "pool_daily"):
+            return ["Full protocol or pool figure, which can include assets outside our coverage list."]
+        return []
+
+    def _table_of(self, base, field):
+        """The table a field such as 'assets.symbol' or 'pool_assets.symbol' comes from."""
+        alias, name = field.split(".")
+        if alias in self.links[base]:
+            far = self.links[base][alias][2]["to"]
+            return far if name in self.tables[far].columns else alias
+        return base if alias == base else self.joins[base][alias][1]["to"]
+
+    def _check_covered(self, base, filters):
+        for f in filters:
+            alias, name = f["field"].split(".")
+            if f.get("op", "=") not in ("=", "in") or not (name == "asset_id" or name in ("symbol", "asset_name") and self._table_of(base, f["field"]) == "assets"):
+                continue
+            asked = f["value"] if isinstance(f.get("value"), list) else [f.get("value")]
+            known = set(self.tables["assets"].select(v=ibis._[name]).execute()["v"])
+            missing = [v for v in asked if v not in known]
+            if missing:
+                raise QueryError(f"Not in our coverage: {', '.join(map(str, missing))}. Use resolve_asset to check the spelling. Do not use another asset or source instead.")
+
+    def resolve_asset(self, name):
+        """Finds an asset on the coverage list by identifier, ticker, name or contract address."""
+        a, wanted = self.tables["assets"], str(name).strip().lower()
+        show = lambda t: [{k: self._plain(v) for k, v in r.items()} for r in t.select("asset_id", "symbol", "asset_name", "asset_class").order_by("asset_id").limit(10).execute().to_dict("records")]
+        found = []
+        if wanted:
+            d = self.tables["token_deployments"]
+            by_address = a.asset_id.isin(d.filter(d.contract_address.lower() == wanted).asset_id)
+            found = show(a.filter((a.asset_id.lower() == wanted) | (a.symbol.lower() == wanted) | (a.asset_name.lower() == wanted) | by_address))
+        exact = [r for r in found if r["asset_id"] == str(name).strip()]
+        if len(found) == 1:
+            return {"status": "covered", "asset": found[0]}
+        if exact:
+            return {"status": "covered", "asset": exact[0], "also_called_this": [r for r in found if r is not exact[0]],
+                    "message": "This is an exact asset_id, but other covered assets share it as a ticker or name. Check the person did not mean one of those."}
+        if found:
+            return {"status": "ambiguous", "matches": found, "message": "More than one covered asset fits. Ask which one is meant."}
+        close = show(a.filter(a.symbol.lower().contains(wanted) | a.asset_name.lower().contains(wanted))) if len(wanted) > 2 else []
+        return {"status": "not_covered", "message": "Not in our coverage. Do not research it, and do not use another asset instead.", "similar_names": close}
 
     # ---- What can be joined to what ----------------------------------------
     def _joins(self, base):
@@ -190,6 +262,7 @@ class SemanticLayer:
         if time_grain and time_grain not in GRAINS:
             raise QueryError(f"time_grain must be one of {', '.join(GRAINS)}")
         limit = max(1, min(int(limit), MAX_ROWS))
+        self._check_covered(base, filters)
         start, end = self._date(start, "start"), self._date(end, "end")
         if start and end and start > end:
             raise QueryError("start is after end.")
@@ -197,7 +270,7 @@ class SemanticLayer:
         in_range = in_range or [ibis.literal(True)]
 
         # Period-end metrics use the last date with data in each period, the same date for every group.
-        ends, notes, parts = [], [], []
+        ends, notes, parts = [], self._coverage_notes(base), []
         period_end = [m for m in metrics if self.metrics[m]["ai_context"]["over_time"] == "period_end"]
         if period_end:
             t = self.tables[base].filter(in_range)
@@ -332,11 +405,7 @@ class SemanticLayer:
         base = self.base.get(metric)
         if not base or field not in self.fields(base):
             raise QueryError(f"{field!r} cannot be used with {metric!r}. Use describe_metric to see its fields.")
-        alias, name = field.split(".")
-        table = base if alias == base else self.joins[base][alias][1]["to"] if alias in self.joins[base] else None
-        if table is None:
-            far = self.links[base][alias][2]["to"]
-            table = far if name in self.tables[far].columns else alias
+        name, table = field.split(".")[1], self._table_of(base, field)
         column = self.tables[table][name].cast("string")
         found = self.tables[table].select(v=column).distinct().filter(ibis._.v.notnull())
         if search:

@@ -35,6 +35,8 @@ def matches(search, text):
 def build(data_dir):
     layer, ontology = SemanticLayer(data_dir), load("ontology")
     mcp = FastMCP("Digital assets", instructions=" ".join([
+        f"Research is limited to {layer.asset_count()} covered assets.",
+        "Before any work on a named asset, including news or web research, call resolve_asset. If it is not covered, say so and stop.",
         "Use list_metrics to find a metric, describe_metric to see its fields, then query_metrics.",
         "Use lookup_term for what a word means.", layer.model["ai_context"]["instructions"],
         "Always pass on the notes returned with a result, and state the dates used."]))
@@ -49,6 +51,11 @@ def build(data_dir):
             raise ToolError(str(e)) from None
 
     read_only = {"readOnlyHint": True, "openWorldHint": False}
+
+    @mcp.tool(annotations=read_only)
+    def resolve_asset(name: str) -> dict:
+        """Check whether an asset is on the coverage list and get its asset_id. Accepts an identifier, ticker, name or contract address. Call this first."""
+        return answer(layer.resolve_asset, name)
 
     @mcp.tool(annotations=read_only)
     def list_metrics(search: str | None = None) -> dict:

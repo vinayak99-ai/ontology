@@ -10,7 +10,7 @@ One set of definitions for digital asset research, used by both people and AI ag
 flowchart LR
   O[Ontology<br/>what things mean] --> S[Semantic model<br/>tables and metrics]
   T[Taxonomy<br/>assets we cover] --> P[(Parquet files)]
-  D[Daily data] --> P
+  V[Vendor files] --> I[Vendor ID mapping] --> P
   P --> S
   S --> M[MCP server] --> A[AI agents]
   O --> M
@@ -24,9 +24,10 @@ flowchart LR
 | Ontology | What kinds of things exist, and how do they relate? | `digital_assets.ontology.yaml` |
 | Taxonomy | Which assets do we cover, and what class is each? | Your `assets.parquet`, kept outside this repo |
 | Semantic model | Which tables hold the numbers, and how is each metric calculated? | `digital_assets.semantic_model.yaml` |
-| Mapping | Which column fills each concept? | `digital_assets.mapping.yaml` |
+| Vendor ID mapping | Which of our assets does a vendor's ID mean? | Your `*_identifiers.parquet`, kept outside this repo |
+| Concept mapping | Which column fills each concept? | `digital_assets.mapping.yaml` |
 
-The ontology has 28 entity types and 36 value types. The semantic model has 16 tables, 23 joins and 30 metrics.
+The ontology has 28 entity types and 36 value types. The semantic model has 20 tables, 26 joins and 30 metrics.
 
 ## Quick start
 
@@ -69,9 +70,37 @@ The taxonomy is the `assets` table, with one row per asset. Every price, supply 
 | `fund_id` | Required for tokenized fund shares, otherwise empty |
 | `dti_code`, `supply_policy`, `issuer_entity_id` | Optional |
 
+**The `assets` table is the coverage list.** The agent server hides every price, supply and token record for an asset that is not in it, so those values never reach a total. Asking for an uncovered asset is refused. To change coverage, change the table.
+
+Protocol and pool figures, such as TVL, stay complete. They can include uncovered assets, and results say so.
+
 To use your own classes, change `AssetClass` and the subtypes in the ontology, then the metrics that filter on a class.
 
-**Coverage is not enforced yet.** The check above reports daily records for assets that are missing from the taxonomy. The agent server does not block them, so their values would still count in totals. Fix anything the check reports before relying on a total.
+### Vendor data
+
+Each vendor has its own identifiers. They are translated to ours once, when data is loaded, so nothing after that depends on a vendor.
+
+| Table | What it links |
+|---|---|
+| `asset_identifiers` | Vendor ID for an asset as a whole → `asset_id` |
+| `deployment_identifiers` | Vendor ID for an asset on one blockchain → `chain_id` + `contract_address` |
+| `chain_identifiers` | Vendor name or number for a blockchain → `chain_id` |
+| `source_priority` | Which vendor to use first for each field |
+
+Put vendor files in one folder per vendor, as described at the top of `tools/load_vendor_data.py`, then run:
+
+```sh
+python tools/load_vendor_data.py /path/to/vendor_files /path/to/parquet
+```
+
+**This replaces `asset_daily.parquet` and `deployment_daily.parquet` in the second folder**, so give it the full history each time. To try it, use `sample_data/vendor_files` and `sample_data`, then recreate the sample data.
+
+- Only links marked `CONFIRMED` are used, and only within their valid dates.
+- Anything without a link goes to `review_list.csv` with the reason, not into the data.
+- Use the right level. If a vendor has one ID for a token across all blockchains and another for one blockchain, the first belongs in `asset_identifiers` and the second in `deployment_identifiers`.
+- For vendors that use blockchain and contract address, only `chain_identifiers` is needed. Addresses are matched to `token_deployments`.
+- If the first vendor has no value for a day, the next one fills the gap. `value_sources.parquet` records which vendor each value came from.
+- Loading stops, and changes nothing, if an ID points to two assets at once or two vendors share a priority.
 
 ## Use it with agents
 
@@ -92,6 +121,7 @@ For Claude Desktop, add this to its configuration file. Use full paths, and the 
 
 | Tool | What it does |
 |---|---|
+| `resolve_asset` | Says whether an asset is covered, and gives its `asset_id` |
 | `lookup_term` | Explains a term from the ontology |
 | `list_metrics`, `describe_metric` | Finds a metric, its definition, dates and fields |
 | `list_values` | Lists the values of a field, such as issuer names |
@@ -105,7 +135,7 @@ boring-semantic-layer builds and runs the queries. Our YAML stays the only place
 ### Test an agent
 
 1. Connect the agent to `sample_data/` from the quick start.
-2. Run `python tools/score_answers.py --questions` and give the agent the questions. There are 19 to answer and 3 it must refuse.
+2. Run `python tools/score_answers.py --questions` and give the agent the questions. There are 19 to answer and 5 it must refuse.
 3. Save its answers as JSON, in the format described at the top of `tools/score_answers.py`, and run `python tools/score_answers.py answers.json`.
 
 Do not let the agent see `evals/`, which holds the answers. Add questions about your own data, with answers you have checked.
@@ -147,7 +177,7 @@ To try it first, use the `sample_data/` folder from the quick start.
 | `digital_assets.*.yaml` | The ontology, semantic model and mapping |
 | `evals/` | Verified questions for testing agents |
 | `graph/` | Neo4j model, constraints and example queries |
-| `tools/` | Agent server, Neo4j loader and scoring |
+| `tools/` | Agent server, vendor and Neo4j loaders, and scoring |
 | `tests/` | Fictional sample data and automated checks |
 
 `graph/digital_assets.graph.yaml` and `graph/constraints.cypher` are generated. Change the ontology instead, then run `python tools/build_graph_model.py`.
@@ -165,7 +195,10 @@ The `npm` step needs Node.js and adds Neo4j's own validator and parser. Without 
 ## Known limits
 
 - Tested on fictional data only, not on market data.
-- Coverage is not enforced: see [Your taxonomy](#your-taxonomy).
+- Coverage is enforced for this server's data. For other tools, such as web search, the agent is only told to call `resolve_asset` first. Build the same check into those tools to enforce it.
+- Vendor loading covers assets and tokens. Protocols, pools and funds have no vendor ID mapping yet.
+- Vendor values must already use our units and column names.
+- Filling gaps from a second vendor can cause small jumps in a series.
 - Each asset has one primary class, so a token used for both governance and fees needs a judgement call.
 - Not covered: NFTs, derivatives positions, order books, wallets and individual transactions.
 - The loader has run against FalkorDB, and its Cypher passes Neo4j's own parser. It has not yet run against a Neo4j server.

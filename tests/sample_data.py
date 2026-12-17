@@ -4,6 +4,8 @@ Every name and number is invented. Nothing here describes a real asset,
 protocol, fund or company.
 
     python tests/sample_data.py sample_data/
+
+Vendor files for tools/load_vendor_data.py go to sample_data/vendor_files/.
 """
 import sys
 from pathlib import Path
@@ -96,17 +98,74 @@ TABLES = {
         ("f-gov", DATES[0], 1, 100000, 30000, 5000, 1000, 0.04), ("f-gov", DATES[1], 1, 110000, 40000, 12000, 2000, 0.04),
         ("f-priv", DATES[0], 1, 60000, 60000, 0, 0, 0.05), ("f-priv", DATES[1], 1, 60000, 60000, 3000, 3000, 0.05),
     ]),
+    # Vendor identifiers. alpha_data numbers things, bravo_data uses text and chain + address.
+    "asset_identifiers": ("vendor VARCHAR, vendor_asset_id VARCHAR, asset_id VARCHAR, valid_from DATE, valid_to DATE, status VARCHAR, checked_by VARCHAR", [
+        ("alpha_data", "101", "ald", "2020-01-01", None, "CONFIRMED", "sample analyst"),
+        ("alpha_data", "102", "usdx", "2020-01-01", None, "CONFIRMED", "sample analyst"),
+        ("alpha_data", "103", "usdx-old", "2020-01-01", None, "NEEDS_REVIEW", None),
+        # The vendor reused number 104 for a different asset.
+        ("alpha_data", "104", "swp", "2020-01-01", "2026-01-01", "CONFIRMED", "sample analyst"),
+        ("alpha_data", "104", "eurx", "2026-01-02", None, "CONFIRMED", "sample analyst"),
+        ("bravo_data", "alder-coin", "ald", "2020-01-01", None, "CONFIRMED", "sample analyst"),
+        ("bravo_data", "usdx", "usdx", "2020-01-01", None, "CONFIRMED", "sample analyst"),
+    ]),
+    "deployment_identifiers": ("vendor VARCHAR, vendor_deployment_id VARCHAR, chain_id VARCHAR, contract_address VARCHAR, valid_from DATE, valid_to DATE, status VARCHAR, checked_by VARCHAR", [
+        ("alpha_data", "9001", "alder", "sample-1", "2020-01-01", None, "CONFIRMED", "sample analyst"),
+        ("alpha_data", "9002", "cedar", "sample-1", "2020-01-01", None, "CONFIRMED", "sample analyst"),
+    ]),
+    "chain_identifiers": ("vendor VARCHAR, vendor_chain_id VARCHAR, chain_id VARCHAR, valid_from DATE, valid_to DATE, status VARCHAR, checked_by VARCHAR", [
+        ("bravo_data", "alder-mainnet", "alder", "2020-01-01", None, "CONFIRMED", "sample analyst"),
+        ("bravo_data", "cedar-l2", "cedar", "2020-01-01", None, "CONFIRMED", "sample analyst"),
+    ]),
+    "source_priority": ("table_name VARCHAR, field_name VARCHAR, vendor VARCHAR, priority BIGINT", [
+        ("asset_daily", "price_usd", "alpha_data", 1), ("asset_daily", "price_usd", "bravo_data", 2),
+        ("asset_daily", "circulating_supply", "bravo_data", 1), ("asset_daily", "circulating_supply", "alpha_data", 2),
+        ("deployment_daily", "supply", "bravo_data", 1), ("deployment_daily", "supply", "alpha_data", 2),
+        ("deployment_daily", "holder_accounts", "alpha_data", 1),
+    ]),
     "security_incidents": ("incident_id VARCHAR, protocol_id VARCHAR, date DATE, attack_vector VARCHAR, loss_usd DECIMAL(38,6)", [
         ("i-1", "swap-v1", DATES[0], "PRICE_MANIPULATION", 700), ("i-2", "lend-v2", DATES[1], "FLASH_LOAN", 300),
     ]),
 }
 
+# vendor -> table -> (columns, rows). Asset 999 and bravo's "mystery" are not on the coverage list.
+VENDOR_FEEDS = {
+    "alpha_data": {
+        "asset_daily": ("vendor_asset_id BIGINT, date DATE, price_usd DOUBLE, circulating_supply DOUBLE, volume_usd DOUBLE", [
+            (101, DATES[0], 100, 999, 5000), (101, DATES[1], None, 999, 6000),
+            (102, DATES[0], 1, 49000, 1), (102, DATES[1], 0.99, 49000, 1),
+            (103, DATES[0], 1, 1000, 1), (104, DATES[0], 2, 5000, 1), (104, DATES[1], 1.1, 10000, 1), (999, DATES[0], 7, 7, 7),
+        ]),
+        "deployment_daily": ("vendor_deployment_id BIGINT, date DATE, supply DOUBLE, holder_accounts BIGINT", [
+            (9001, DATES[0], 39000, 90), (9002, DATES[0], 9000, 30), (9999, DATES[0], 5, 5),
+        ]),
+    },
+    "bravo_data": {
+        "asset_daily": ("vendor_asset_id VARCHAR, date DATE, price_usd DOUBLE, circulating_supply DOUBLE", [
+            ("alder-coin", DATES[0], 101, 1000), ("alder-coin", DATES[1], 110, 1000), ("usdx", DATES[0], 1.01, 50000), ("mystery", DATES[0], 3, 3),
+        ]),
+        "deployment_daily": ("vendor_chain_id VARCHAR, contract_address VARCHAR, date DATE, supply DOUBLE", [
+            ("alder-mainnet", "sample-1", DATES[0], 40000), ("cedar-l2", "SAMPLE-1", DATES[0], 10000), ("elm", "sample-1", DATES[0], 5),
+        ]),
+    },
+}
+
+
+def write_vendor_feeds(folder, feeds=None):
+    for vendor, tables in (feeds or VENDOR_FEEDS).items():
+        _write(Path(folder) / vendor, tables)
+    return Path(folder)
+
 
 def write(folder):
+    return _write(folder, TABLES)
+
+
+def _write(folder, tables):
     folder = Path(folder)
     folder.mkdir(parents=True, exist_ok=True)
     con = duckdb.connect()
-    for name, (columns, rows) in TABLES.items():
+    for name, (columns, rows) in tables.items():
         con.execute(f"CREATE TABLE {name} ({columns})")
         con.executemany(f"INSERT INTO {name} VALUES ({', '.join('?' * len(rows[0]))})", rows)
         target = str(folder / f"{name}.parquet").replace("'", "''")
@@ -115,4 +174,6 @@ def write(folder):
 
 
 if __name__ == "__main__":
-    print("Wrote fictional data to", write(sys.argv[1] if len(sys.argv) > 1 else "sample_data"))
+    target = sys.argv[1] if len(sys.argv) > 1 else "sample_data"
+    print("Wrote fictional data to", write(target))
+    print("Wrote fictional vendor files to", write_vendor_feeds(Path(target) / "vendor_files"))

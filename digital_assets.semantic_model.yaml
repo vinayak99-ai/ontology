@@ -5,12 +5,13 @@ version: 0.3.0.dev0
 name: digital_assets_model
 description: Tables, joins and metrics for digital asset research. Table and column names are generic placeholders.
 ai_context:
-  instructions: 'Join on identifiers, never on symbols. Prices, supply, market cap, TVL and AUM are end-of-day snapshots:
-    never add them across dates. Metrics named after a snapshot, such as tvl, need a single date: the last date
-    of the period asked about. Their avg_ versions give the daily average. Volume, revenue and flows add up across
-    dates. Group a metric only by fields of its own table or of tables reached through many-to-one joins. To compare
-    metrics from different daily tables, such as market cap to TVL, calculate each separately and then join the
-    results. Dates are UTC days. Always state the date or range used.'
+  instructions: 'Research covers only the assets in the assets table; if an asset is not there, say it is not covered.
+    Join on identifiers, never on symbols. Prices, supply, market cap, TVL and AUM are end-of-day snapshots: never
+    add them across dates. Metrics named after a snapshot, such as tvl, need a single date: the last date of the
+    period asked about. Their avg_ versions give the daily average. Volume, revenue and flows add up across dates.
+    Group a metric only by fields of its own table or of tables reached through many-to-one joins. To compare metrics
+    from different daily tables, such as market cap to TVL, calculate each separately and then join the results.
+    Dates are UTC days. Always state the date or range used.'
   examples:
     - What is stablecoin market cap by peg mechanism on the latest date?
     - Which lending protocols have the highest utilisation?
@@ -774,6 +775,215 @@ datasets:
           sql: loss_usd
         datatype: Decimal
 
+  # ---- Vendor identifiers (used when loading data) ---------------------------
+
+  - name: asset_identifiers
+    description: Links each data vendor identifier to one asset on the coverage list. Used when loading data,
+      not in research queries.
+    source: digital_assets.asset_identifiers
+    primary_key: [vendor, vendor_asset_id, valid_from]
+    fields:
+      - name: vendor
+        description: Data vendor
+        expression:
+          sql: vendor
+        datatype: String
+        dimension:
+          is_time: false
+      - name: vendor_asset_id
+        description: Identifier the vendor uses for the asset as a whole
+        expression:
+          sql: vendor_asset_id
+        datatype: String
+        dimension:
+          is_time: false
+      - name: asset_id
+        description: Our asset identifier
+        expression:
+          sql: asset_id
+        datatype: String
+        dimension:
+          is_time: false
+      - name: valid_from
+        description: First day the link applies
+        expression:
+          sql: valid_from
+        datatype: Date
+        dimension:
+          is_time: true
+      - name: valid_to
+        description: Last day the link applies; empty if still valid
+        expression:
+          sql: valid_to
+        datatype: Date
+        dimension:
+          is_time: true
+      - name: status
+        description: CONFIRMED or NEEDS_REVIEW. Only confirmed links are used
+        expression:
+          sql: status
+        datatype: String
+        dimension:
+          is_time: false
+      - name: checked_by
+        description: Who confirmed the link; empty until checked
+        expression:
+          sql: checked_by
+        datatype: String
+        dimension:
+          is_time: false
+
+  - name: deployment_identifiers
+    description: Links each data vendor identifier to one asset on one blockchain. Used when loading data, not
+      in research queries.
+    source: digital_assets.deployment_identifiers
+    primary_key: [vendor, vendor_deployment_id, valid_from]
+    fields:
+      - name: vendor
+        description: Data vendor
+        expression:
+          sql: vendor
+        datatype: String
+        dimension:
+          is_time: false
+      - name: vendor_deployment_id
+        description: Identifier the vendor uses for the asset on one blockchain
+        expression:
+          sql: vendor_deployment_id
+        datatype: String
+        dimension:
+          is_time: false
+      - name: chain_id
+        description: Our blockchain identifier
+        expression:
+          sql: chain_id
+        datatype: String
+        dimension:
+          is_time: false
+      - name: contract_address
+        description: Contract, mint or issuer reference
+        expression:
+          sql: contract_address
+        datatype: String
+        dimension:
+          is_time: false
+      - name: valid_from
+        description: First day the link applies
+        expression:
+          sql: valid_from
+        datatype: Date
+        dimension:
+          is_time: true
+      - name: valid_to
+        description: Last day the link applies; empty if still valid
+        expression:
+          sql: valid_to
+        datatype: Date
+        dimension:
+          is_time: true
+      - name: status
+        description: CONFIRMED or NEEDS_REVIEW. Only confirmed links are used
+        expression:
+          sql: status
+        datatype: String
+        dimension:
+          is_time: false
+      - name: checked_by
+        description: Who confirmed the link; empty until checked
+        expression:
+          sql: checked_by
+        datatype: String
+        dimension:
+          is_time: false
+
+  - name: chain_identifiers
+    description: Links each data vendor name or number for a blockchain to ours. Used when loading data, not in
+      research queries.
+    source: digital_assets.chain_identifiers
+    primary_key: [vendor, vendor_chain_id, valid_from]
+    fields:
+      - name: vendor
+        description: Data vendor
+        expression:
+          sql: vendor
+        datatype: String
+        dimension:
+          is_time: false
+      - name: vendor_chain_id
+        description: Name or number the vendor uses for the blockchain
+        expression:
+          sql: vendor_chain_id
+        datatype: String
+        dimension:
+          is_time: false
+      - name: chain_id
+        description: Our blockchain identifier
+        expression:
+          sql: chain_id
+        datatype: String
+        dimension:
+          is_time: false
+      - name: valid_from
+        description: First day the link applies
+        expression:
+          sql: valid_from
+        datatype: Date
+        dimension:
+          is_time: true
+      - name: valid_to
+        description: Last day the link applies; empty if still valid
+        expression:
+          sql: valid_to
+        datatype: Date
+        dimension:
+          is_time: true
+      - name: status
+        description: CONFIRMED or NEEDS_REVIEW. Only confirmed links are used
+        expression:
+          sql: status
+        datatype: String
+        dimension:
+          is_time: false
+      - name: checked_by
+        description: Who confirmed the link; empty until checked
+        expression:
+          sql: checked_by
+        datatype: String
+        dimension:
+          is_time: false
+
+  - name: source_priority
+    description: Which vendor to use for each field, so values from two vendors are never counted twice.
+    source: digital_assets.source_priority
+    primary_key: [table_name, field_name, vendor]
+    fields:
+      - name: table_name
+        description: Daily table the field belongs to
+        expression:
+          sql: table_name
+        datatype: String
+        dimension:
+          is_time: false
+      - name: field_name
+        description: Field the rule applies to
+        expression:
+          sql: field_name
+        datatype: String
+        dimension:
+          is_time: false
+      - name: vendor
+        description: Data vendor
+        expression:
+          sql: vendor
+        datatype: String
+        dimension:
+          is_time: false
+      - name: priority
+        description: 1 is used first; higher numbers fill gaps
+        expression:
+          sql: priority
+        datatype: Integer
+
 relationships:
 
   - name: asset_daily_asset
@@ -937,6 +1147,27 @@ relationships:
     to: protocols
     from_columns: [protocol_id]
     to_columns: [protocol_id]
+    cardinality: ManyToOne
+
+  - name: asset_identifier_asset
+    from: asset_identifiers
+    to: assets
+    from_columns: [asset_id]
+    to_columns: [asset_id]
+    cardinality: ManyToOne
+
+  - name: deployment_identifier_deployment
+    from: deployment_identifiers
+    to: token_deployments
+    from_columns: [chain_id, contract_address]
+    to_columns: [chain_id, contract_address]
+    cardinality: ManyToOne
+
+  - name: chain_identifier_chain
+    from: chain_identifiers
+    to: blockchains
+    from_columns: [chain_id]
+    to_columns: [chain_id]
     cardinality: ManyToOne
 
 metrics:
