@@ -6,3 +6,6 @@ fastmcp==4.2.10
 pandas
 pyyaml
 sqlglot
+numpy
+pyarrow
+matplotlib

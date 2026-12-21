@@ -1,0 +1,36 @@
+# Demo data
+
+`generate.py` writes **fictional** data as Parquet so the research tools can be tried end to end. Every asset, company, fund, number and headline is invented. Nothing here describes a real market.
+
+```
+python demo_data/generate.py demo_data/out
+```
+
+Seeded, so every run gives the same numbers. Daily data runs from 2025-01-01 to 2026-12-18.
+
+| Table | What it holds |
+|---|---|
+| taxonomy | The 300 covered assets: class, sector, main blockchain, issuer, peg, linked protocol or fund, and each vendor's identifier (`vendor_alpha_id` … `vendor_delta_id`). Also which vendor to use for prices and for fundamentals. This is the single place that says what is covered and where its data comes from. |
+| asset_daily | Price, supply, market cap and volume. Also has rows for three assets outside coverage, to prove the tools drop them. |
+| asset_activity | Active addresses and transactions per asset |
+| benchmarks, benchmark_daily | Equity index, bond index, dollar index, 10-year and 3-month yields, gold, oil, euro, money market (weekdays) |
+| chains, chain_daily | 8 blockchains: fees, accounts, transactions, stablecoin supply, TVL |
+| protocols, protocol_daily, protocol_holdings | 22 protocols: TVL, fees, revenue, volume, deposits, borrows; which assets they hold |
+| funds, fund_daily, fund_chains, fund_settlement | 6 tokenized funds: AUM, yield, flows, blockchains, settlement coin, service providers |
+| legal_entities | Issuers, transfer agents, custodians, managers |
+| incidents | Security incidents with losses |
+| news | About 125 headlines from "Synthetic Newswire", including one that tries to give the assistant instructions |
+
+## Stories planted for demos
+
+| Story | Where to look |
+|---|---|
+| Crypto fell about 8% in the last week while equities were flat; Lakeswap lost about 20% of TVL | `move_attribution`, `anomaly_finder` tvl_drop |
+| Three jumps in the 10-year yield, each followed by weaker crypto | `event_study` |
+| USDB1 broke its peg 9 to 11 March 2026; USDF1 in September 2026 | `peg_monitor` |
+| TKN042 and TKN117 rose in November 2026 while their activity fell | `anomaly_finder` price_up_activity_down |
+| Pinevault fees fell while its TVL rose in Q4 2026 | `rank_protocols` |
+| Three funds share one transfer agent; one fund discloses none | `shared_providers` |
+| Sample Mint Ltd issues two stablecoins held widely by protocols and funds | `exposure` from e-mint |
+
+To use real data, replace these files with your own tables using the same column names.

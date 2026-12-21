@@ -1,0 +1,27 @@
+"""The list of research tools. The MCP server and the tests both read this."""
+from . import calculators, data, detection, external, graph, output
+
+TOOLS = {
+    # Data
+    "resolve_asset": data.resolve_asset, "list_assets": data.list_assets, "get_prices": data.get_prices,
+    "get_benchmarks": data.get_benchmarks, "get_chain_metrics": data.get_chain_metrics, "get_protocol_metrics": data.get_protocol_metrics,
+    "get_asset_activity": data.get_asset_activity, "get_fund_data": data.get_fund_data,
+    # Calculators
+    "returns_risk": calculators.returns_risk, "correlation": calculators.correlation, "move_attribution": calculators.move_attribution,
+    "event_study": calculators.event_study, "portfolio_blend": calculators.portfolio_blend, "rank_protocols": calculators.rank_protocols,
+    "growth_compare": calculators.growth_compare,
+    # Detection
+    "peg_monitor": detection.peg_monitor, "anomaly_finder": detection.anomaly_finder,
+    # Connections
+    "exposure": graph.exposure, "shared_providers": graph.shared_providers,
+    # Outside information
+    "news_search": external.news_search, "get_incidents": external.get_incidents,
+    # Output
+    "make_chart": output.make_chart, "write_report": output.write_report,
+}
+
+
+def call(ws, tool, /, **kwargs):
+    if tool not in TOOLS:
+        raise KeyError(f"Unknown tool {tool}")
+    return TOOLS[tool](ws, **kwargs)

@@ -1,0 +1,16 @@
+# Skills
+
+A skill is a written procedure the LLM follows for one kind of question. Skills call tools; tools never call skills.
+
+| Skill | Use it for |
+|---|---|
+| macro-vs-crypto-move | "Why did X fall?" Was it the wider market or something specific to crypto? |
+| protocol-fundamentals | Ranking protocols on fees, revenue and TVL; spotting weak usage |
+| stablecoin-peg-review | Peg breaks, how long they lasted and what news came with them |
+| tokenized-fund-landscape | Tokenized fund growth, yields against T-bills, shared service providers |
+| exposure-scenario | "If issuer X fails, what is exposed?" |
+| management-brief | A short dated summary for senior management, built from other skills' results |
+
+Each `SKILL.md` has frontmatter (`name`, `description`), then: when to use it, steps with tool calls, what to output, and checks before answering.
+
+`system_prompt.md` holds the rules that apply to every answer.

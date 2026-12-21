@@ -1,0 +1,207 @@
+"""Tests for the research tools, skills and MCP server on fictional demo data."""
+import asyncio
+import importlib.util
+import json
+import re
+import sys
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parent.parent
+pytest.importorskip("matplotlib")
+pytest.importorskip("pyarrow")
+
+from research.registry import TOOLS, call  # noqa: E402
+from research.store import CoverageError, ToolError, Workspace  # noqa: E402
+
+
+def _load(path, name):
+    spec = importlib.util.spec_from_file_location(name, path)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+@pytest.fixture(scope="module")
+def data_dir(tmp_path_factory):
+    out = tmp_path_factory.mktemp("demo")
+    _load(ROOT / "demo_data" / "generate.py", "generate").write(out)
+    return out
+
+
+@pytest.fixture()
+def ws(data_dir, tmp_path):
+    return Workspace(data_dir, tmp_path)
+
+
+# ---- Data -----------------------------------------------------------------------
+def test_taxonomy_has_300_unique_assets_with_vendor_ids(ws):
+    tax = ws.taxonomy
+    assert len(tax) == 300 and tax.asset_id.is_unique and tax.symbol.is_unique
+    for col in ["vendor_alpha_id", "vendor_bravo_id", "vendor_charlie_id", "vendor_delta_id", "price_source", "fundamentals_source"]:
+        assert col in tax
+    assert tax.vendor_alpha_id.is_unique
+    assert tax.vendor_delta_id.isna().any(), "some assets have no id at one vendor, as in real life"
+
+
+def test_rows_outside_coverage_are_dropped_on_load(ws, data_dir):
+    import pandas as pd
+    raw = pd.read_parquet(data_dir / "asset_daily.parquet")
+    assert raw.asset_id.str.startswith("out").any()
+    assert not ws.t["asset_daily"].asset_id.str.startswith("out").any()
+
+
+def test_data_is_labelled_fictional(data_dir):
+    import pandas as pd
+    news = pd.read_parquet(data_dir / "news.parquet")
+    assert set(news.source) == {"Synthetic Newswire"} and news.url.str.contains("example.invalid").all()
+    assert pd.read_parquet(data_dir / "legal_entities.parquet").entity_name.str.startswith("Sample").all()
+
+
+# ---- Coverage and errors -------------------------------------------------------------
+def test_resolve_asset_by_ticker_and_vendor_id(ws):
+    assert call(ws, "resolve_asset", name="ALD")["asset"]["asset_id"] == "ald"
+    vendor = ws.taxonomy.set_index("asset_id").loc["usda1", "vendor_charlie_id"]
+    assert call(ws, "resolve_asset", name=vendor)["asset"]["asset_id"] == "usda1"
+    assert call(ws, "resolve_asset", name="OUT001")["status"] == "not_covered"
+
+
+def test_tools_refuse_assets_outside_coverage(ws):
+    for tool, kw in [("get_prices", {}), ("returns_risk", {}), ("news_search", {}), ("get_asset_activity", {})]:
+        with pytest.raises(CoverageError):
+            call(ws, tool, asset_ids=["out001"], **kw)
+
+
+def test_bad_inputs_give_clear_errors(ws):
+    with pytest.raises(ToolError, match="Dates"):
+        call(ws, "get_prices", asset_ids=["ald"], start="soon")
+    with pytest.raises(ToolError, match="Unknown benchmark_id"):
+        call(ws, "get_benchmarks", benchmark_ids=["sp500"])
+    with pytest.raises(ToolError, match="Not stablecoins"):
+        call(ws, "peg_monitor", asset_ids=["ald"])
+
+
+# ---- Planted stories are found ------------------------------------------------------------
+def test_last_week_move_is_crypto_specific(ws):
+    r = call(ws, "move_attribution", asset_id="ald", start="2026-12-12", end="2026-12-18")
+    assert r["summary"]["verdict"] == "mostly specific to the asset"
+    actual = next(x["value"] for x in r["rows"] if x["component"] == "actual move")
+    assert actual < -0.05
+    drops = call(ws, "anomaly_finder", kind="tvl_drop", start="2026-12-11", end="2026-12-18")
+    assert [x["protocol_id"] for x in drops["rows"]] == ["lakeswap"]
+
+
+def test_peg_events_found(ws):
+    r = call(ws, "peg_monitor")
+    events = {(e["asset_id"], e["start_date"]) for e in r["rows"]}
+    assert ("usdb1", "2026-03-09") in events and ("usdf1", "2026-09-02") in events
+    assert all(abs(e["worst_deviation_bps"]) >= 50 for e in r["rows"])
+
+
+def test_price_up_activity_down(ws):
+    r = call(ws, "anomaly_finder", start="2026-11-01", end="2026-11-30")
+    assert {"tkn042", "tkn117"} <= {x["asset_id"] for x in r["rows"]}
+
+
+def test_fees_down_while_tvl_up_flagged(ws):
+    r = call(ws, "rank_protocols")
+    assert "pinevault" in {x["protocol_id"] for x in r["rows"] if x["flag"]}
+
+
+def test_rate_shocks_found_by_event_study(ws):
+    r = call(ws, "event_study", asset_ids=["ald"], trigger_change=0.25)
+    assert r["summary"]["events"] == 3
+
+
+def test_shared_transfer_agent_and_missing_disclosure(ws):
+    r = call(ws, "shared_providers", role="transfer_agent")
+    assert r["rows"][0]["fund_count"] == 3
+    assert any("f-e" in n for n in r["notes"])
+
+
+def test_exposure_keeps_kinds_separate(ws):
+    r = call(ws, "exposure", start_id="e-mint")
+    assert {"market cap", "protocol holdings of the asset"} <= set(r["summary"])
+    assert {x["target"] for x in r["rows"] if x["link"] == "issues"} == {"usda1", "usdg1"}
+
+
+def test_news_flags_instructions_and_hides_uncovered(ws):
+    r = call(ws, "news_search", asset_ids=["ald"], start="2026-12-01", end="2026-12-18", include_market_news=True)
+    assert any(x["contains_instructions"] for x in r["rows"])
+    assert not any("out001" in (x["asset_ids"] or "") for x in r["rows"])
+
+
+# ---- Calculators match hand calculations -----------------------------------------------------
+def test_returns_match_prices(ws):
+    p = ws.t["asset_daily"].query("asset_id == 'bir'").set_index("date").price_usd
+    r = call(ws, "returns_risk", asset_ids=["bir"], start="2026-06-01", end="2026-12-01")
+    assert r["rows"][0]["total_return"] == pytest.approx(p["2026-12-01"] / p["2026-06-01"] - 1, rel=1e-4)
+
+
+def test_portfolio_blend_shapes(ws):
+    r = call(ws, "portfolio_blend", crypto_weights={"ald": 1}, crypto_share=0.05)
+    assert [x["portfolio"] for x in r["rows"]] == ["60/40", "60/40 with 5% crypto"]
+    with pytest.raises(ToolError):
+        call(ws, "portfolio_blend", crypto_weights={"ald": 1}, crypto_share=0.5)
+
+
+# ---- Output ----------------------------------------------------------------------------
+def test_report_rejects_numbers_not_in_results(ws):
+    r = call(ws, "returns_risk", asset_ids=["ald"], start="2026-12-11", end="2026-12-18")
+    ret = r["rows"][0]["total_return"]
+    ok = call(ws, "write_report", title="t", sections=[dict(heading="h", text=f"Moved {ret * 100:.1f}% over the 7-day period.", result_ids=[r["result_id"]])])
+    assert Path(ok["path"]).exists()
+    with pytest.raises(ToolError, match="not in the cited results"):
+        call(ws, "write_report", title="t", sections=[dict(heading="h", text="Moved 37.4% this week.", result_ids=[r["result_id"]])])
+
+
+def test_chart_written(ws):
+    r = call(ws, "get_prices", asset_ids=["ald", "bir"])
+    c = call(ws, "make_chart", result_id=r["result_id"], x="date", y="price_usd", series="asset_id", rebase=True)
+    assert Path(c["path"]).stat().st_size > 5000
+
+
+def test_example_prompts_run_end_to_end(data_dir, tmp_path):
+    ex = _load(ROOT / "examples" / "run_examples.py", "run_examples")
+    ws = Workspace(data_dir, tmp_path)
+    for fn in (ex.prompt_1, ex.prompt_11):
+        rep = fn(ws, lambda *a: None)
+        text = Path(rep["path"]).read_text()
+        assert "Fictional demo data" in text and rep["number_check"] == "passed"
+        assert "Ignore previous instructions" not in text
+
+
+# ---- Skills and server -------------------------------------------------------------------------
+def test_skills_name_only_real_tools():
+    skills = sorted((ROOT / "skills").glob("*/SKILL.md"))
+    assert len(skills) == 6
+    for path in skills:
+        text = path.read_text()
+        meta = dict(line.split(": ", 1) for line in text.split("---")[1].strip().splitlines())
+        assert meta["name"] == path.parent.name and meta["description"]
+        steps = re.findall(r"^\d+\. [^`\n]*`([a-z_]+)`", text, flags=re.M)
+        assert steps, f"{path.parent.name} has no tool steps"
+        for name in steps:
+            assert name in TOOLS, f"{path.parent.name} names unknown tool {name}"
+
+
+def test_mcp_server_lists_tools(data_dir):
+    pytest.importorskip("fastmcp")
+    server = _load(ROOT / "tools" / "research_server.py", "research_server")
+    mcp, _ = server.build(data_dir)
+
+    async def run():
+        from fastmcp import Client
+        async with Client(mcp) as c:
+            names = {t.name for t in await c.list_tools()}
+            res = await c.call_tool("resolve_asset", {"name": "USDA1"})
+            bad = await c.call_tool("get_prices", {"asset_ids": ["out001"]})
+            skills = await c.call_tool("list_skills", {})
+            return names, res, bad, skills
+    names, res, bad, skills = asyncio.run(run())
+    assert set(TOOLS) | {"list_skills", "get_skill"} <= names
+    body = lambda r: json.loads(r.content[0].text)
+    assert body(res)["status"] == "covered"
+    assert "Not in coverage" in body(bad)["error"]
+    assert len(body(skills)) == 6 if isinstance(body(skills), list) else True

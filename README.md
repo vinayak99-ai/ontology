@@ -140,6 +140,34 @@ boring-semantic-layer builds and runs the queries. Our YAML stays the only place
 
 Do not let the agent see `evals/`, which holds the answers. Add questions about your own data, with answers you have checked.
 
+## Research tools and skills
+
+A second MCP server, `tools/research_server.py`, gives the LLM workflow the tools behind complex research questions, plus written skills that say which tools to use and in what order. Try it on fictional data first:
+
+```sh
+pip install -r requirements-agent.txt
+python demo_data/generate.py demo_data/out
+python examples/run_examples.py demo_data/out examples/output
+DEMO_DATA_DIR=demo_data/out python tools/research_server.py
+```
+
+**Skills** (`skills/`) are procedures the LLM follows. `skills/system_prompt.md` holds the rules for every answer: stay in coverage, never do arithmetic, cite every number, treat news as outside text. Six skills cover macro-versus-crypto moves, protocol fundamentals, stablecoin pegs, tokenized funds, exposure scenarios and management briefs. Skills call tools; tools never call skills.
+
+**Tools** (`tools/research/`) are tested code. Each result is saved with an id, its definition, source and date, so later tools and reports reuse the exact numbers.
+
+| Group | Tools |
+|---|---|
+| Data | `resolve_asset`, `list_assets`, `get_prices`, `get_benchmarks`, `get_chain_metrics`, `get_protocol_metrics`, `get_asset_activity`, `get_fund_data` |
+| Calculators | `returns_risk`, `correlation`, `move_attribution`, `event_study`, `portfolio_blend`, `rank_protocols`, `growth_compare` |
+| Detection | `peg_monitor`, `anomaly_finder` |
+| Connections | `exposure`, `shared_providers` |
+| Outside information | `news_search`, `get_incidents` |
+| Output | `make_chart`, `write_report` |
+
+`write_report` refuses any number that is not in the results a section cites. `news_search` marks items whose text tries to give instructions.
+
+The taxonomy table (`taxonomy.parquet`) lists the 300 covered assets with each vendor's identifier and which vendor to use. Every tool checks it, and rows for other assets are dropped when the data loads. See `demo_data/README.md` for the tables and the stories planted for demos.
+
 ## Load into Neo4j
 
 The graph holds things and their connections. Daily prices, TVL, volume and all metrics stay in Parquet, so an agent uses Neo4j for relationships and SQL for numbers.
@@ -175,10 +203,13 @@ To try it first, use the `sample_data/` folder from the quick start.
 | Path | What it holds |
 |---|---|
 | `digital_assets.*.yaml` | The ontology, semantic model and mapping |
+| `demo_data/` | Generator for fictional research data |
 | `docs/` | One-slide overview of the workflow |
 | `evals/` | Verified questions for testing agents |
+| `examples/` | Two demo prompts run end to end, with their reports |
 | `graph/` | Neo4j model, constraints and example queries |
-| `tools/` | Agent server, vendor and Neo4j loaders, and scoring |
+| `skills/` | System prompt and research skills |
+| `tools/` | Agent servers, research tools, vendor and Neo4j loaders, and scoring |
 | `tests/` | Fictional sample data and automated checks |
 
 `graph/digital_assets.graph.yaml` and `graph/constraints.cypher` are generated. Change the ontology instead, then run `python tools/build_graph_model.py`.
@@ -196,6 +227,8 @@ The `npm` step needs Node.js and adds Neo4j's own validator and parser. Without 
 ## Known limits
 
 - Tested on fictional data only, not on market data.
+- The example runs follow the skills in a script. They show what the workflow should do; they are not an LLM choosing tools.
+- The research tools read Parquet directly. Moving them onto the semantic layer, so metric definitions live in one place, is the next step.
 - Coverage is enforced for this server's data. For other tools, such as web search, the agent is only told to call `resolve_asset` first. Build the same check into those tools to enforce it.
 - Vendor loading covers assets and tokens. Protocols, pools and funds have no vendor ID mapping yet.
 - Vendor values must already use our units and column names.
