@@ -532,7 +532,8 @@ def tokenization(fund_daily):
              ("rwa-pc2", "Sample Trade Finance Notes", "private credit", "Sample Credit Partners", "dune", 3e8, 0.4, 0.3),
              ("rwa-cm1", "Sample Gold Token", "commodities", "Sample Metals Trust", "alder", 6e8, 0.2, 0.15),
              ("rwa-re1", "Sample Real Estate Notes", "real estate", "Sample Property Co", "birch", 8e7, 0.1, 0.02),
-             ("rwa-pe1", "Sample Private Equity Feeder", "private equity", "Sample Capital", "alder", 3e7, 2.0, 0.01)]
+             ("rwa-pe1", "Sample Private Equity Feeder", "private equity", "Sample Capital", "alder", 3e7, 2.0, 0.01),
+             ("rwa-gd1", "Sample Global Dollar Fund", "treasuries and money market", "Sample Global Investors", "alder", 1e8, 1.9, 0.12)]
     meta, rows = [], []
     for pid, name, cat, issuer, chain, m0, g, defi in prods:
         mc = m0 * np.exp(g * T + np.cumsum(rng.normal(0, 0.004, N)))
@@ -541,7 +542,8 @@ def tokenization(fund_daily):
     for fid, g in fund_daily.groupby("fund_id"):
         rows.append(pd.DataFrame(dict(product_id="tok-" + fid, date=g.date.values, market_cap_usd=g.aum_usd.values, holders=(g.aum_usd.values / 1e6).round(),
                                       defi_share=np.clip(0.05 + rng.normal(0, 0.01, len(g)), 0, 1))))
-        meta.append(dict(product_id="tok-" + fid, product_name=f"Sample fund token {fid[-1].upper()}", category="treasuries and money market", issuer="see funds table", chain_id=None))
+        meta.append(dict(product_id="tok-" + fid, product_name=f"Sample fund token {fid[-1].upper()}", category="treasuries and money market",
+                         issuer={"f-a": "Sample Asset Manager One", "f-b": "Sample Asset Manager One", "f-f": "Sample Asset Manager One"}.get(fid, "Sample Asset Manager Two"), chain_id=None))
     perps = []
     for cat, oi0, g in [("stocks", 4e8, 2.0), ("commodities", 3e8, 0.8), ("FX", 1e8, 0.5), ("indices", 2e8, 1.5)]:
         oi = oi0 * np.exp(g * T + np.cumsum(rng.normal(0, 0.02, N)))
@@ -566,6 +568,28 @@ def activity_adjusted(activity, chain_daily):
                                       adjusted_transactions=(g.transactions.values * organic).round(), raw_addresses=g.active_accounts.values,
                                       adjusted_addresses=(g.active_accounts.values * np.clip(organic * 1.1, 0, 1)).round())))
     return pd.concat(rows, ignore_index=True)
+
+
+def launches():
+    """Tokenized product launches and moves by asset managers and issuers (fictional)."""
+    rows = [
+        ("2025-03-10", "Sample Asset Manager One", "Sample Treasury Fund A", "treasuries and money market", "alder", "registered fund", "live", "transfer agent keeps records on-chain", "none", 4.2e8),
+        ("2025-09-15", "Sample Asset Manager Two", "Sample Liquidity Fund C", "treasuries and money market", "alder,cedar", "private fund", "live", "traditional transfer agent", "accepted as exchange collateral", 1.8e8),
+        ("2026-02-04", "Sample Securities Ltd", "Sample Tokenized Stocks Basket", "stocks", "cedar", "tokenized stock", "live", "custodian-backed tokens", "listed on decentralized exchanges", 2.0e8),
+        ("2026-04-22", "Sample Credit Partners", "Sample Private Credit Pool", "private credit", "alder", "private fund", "live", "on-chain registry", "used as DeFi collateral", 9.0e8),
+        ("2026-06-30", "Sample Global Investors", "Sample Global Dollar Fund", "treasuries and money market", "alder,birch,dune", "registered fund", "live", "transfer agent keeps records on-chain", "accepted as exchange collateral", 6.5e8),
+        ("2026-09-08", "Sample Global Investors", "Sample Short Duration Fund", "treasuries and money market", "dune", "registered fund", "live", "transfer agent keeps records on-chain", "none", 2.2e8),
+        ("2026-10-15", "Sample Asset Manager One", "Sample Treasury Fund A on Birch", "treasuries and money market", "birch", "registered fund", "live", "transfer agent keeps records on-chain", "none", 0.0),
+        ("2026-11-03", "Sample Capital", "Sample Private Equity Feeder", "private equity", "alder", "private fund", "live", "on-chain registry", "none", 3.0e7),
+        ("2026-11-19", "Sample Global Investors", "Sample Tokenized Equity Index Fund", "stocks", "alder,cedar", "registered fund", "announced", "transfer agent keeps records on-chain", "planned DeFi collateral", 0.0),
+        ("2026-12-02", "Sample Bank Holdings", "Sample Deposit Token", "deposits", "glacier", "bank deposit token", "announced", "bank ledger", "none", 0.0),
+        ("2026-12-10", "Sample Credit Partners", "Sample Trade Finance Notes on Elm", "private credit", "elm", "private fund", "live", "on-chain registry", "used as DeFi collateral", 1.2e8),
+        ("2026-12-16", "Sample Global Investors", "Sample Global Dollar Fund share class for DeFi", "treasuries and money market", "cedar", "registered fund", "announced", "transfer agent keeps records on-chain", "planned DeFi collateral", 0.0)]
+    df = pd.DataFrame(rows, columns=["date", "issuer", "product", "category", "chains", "structure", "status", "record_keeping", "distribution", "launch_size_usd"])
+    df["date"] = pd.to_datetime(df["date"])
+    df["launch_id"] = [f"l-{i:03d}" for i in range(len(df))]
+    df["source"] = "Synthetic Newswire"
+    return df
 
 
 def incidents():
@@ -610,6 +634,7 @@ def write(folder):
     tables["treasury_companies"], tables["treasury_daily"] = treasuries(daily)
     tables["rwa_products"], tables["rwa_daily"], tables["rwa_perps_daily"] = tokenization(fund_daily)
     tables["activity_adjusted"] = activity_adjusted(tables["asset_activity"], chain_daily)
+    tables["tokenization_launches"] = launches()
     for name, df in tables.items():
         df.to_parquet(folder / f"{name}.parquet", index=False)
     return folder, {k: len(v) for k, v in tables.items()}

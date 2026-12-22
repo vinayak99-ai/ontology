@@ -28,6 +28,7 @@ Seeded, so every run gives the same numbers. Daily data runs from 2025-01-01 to 
 | token_buybacks | Buyback spend, tokens bought and burned |
 | treasury_companies, treasury_daily | Four fictional listed treasury companies with holdings and balance sheets |
 | rwa_products, rwa_daily, rwa_perps_daily | Tokenized real-world assets by product, and perpetual futures on them |
+| tokenization_launches | Fictional launches and announcements by issuers |
 | activity_adjusted | Transactions and addresses with bots and wash trading removed |
 | incidents | Security incidents with losses |
 | news | About 125 headlines from "Synthetic Newswire", including one that tries to give the assistant instructions |
@@ -54,6 +55,7 @@ Seeded, so every run gives the same numbers. Daily data runs from 2025-01-01 to 
 | Tokenized stocks grow fastest; private credit is the most used in DeFi | `tokenization_landscape` |
 | Harbor chain and TKN042 activity is mostly bots | `activity_quality` |
 | Quantum safety is the theme heating up; restaking slashing is a new cluster matching no theme; Alder has a third of supply in exposed-key addresses and no migration plan | `top_of_mind`, `get_asset_profile` |
+| Sample Global Investors gains the most tokenization share, with four products on four blockchains | `competitor_tracker` |
 | Sample Mint Ltd issues two stablecoins held widely by protocols and funds | `exposure` from e-mint |
 
 To use real data, replace these files with your own tables using the same column names.

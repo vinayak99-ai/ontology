@@ -26,6 +26,7 @@ Every tool below exists and is tested on fictional demo data (`demo_data/generat
 | treasury_companies, treasury_daily | Treasury company holdings, share price, shares, debt, preferred, cash | Company filings and a treasury holdings tracker, plus equity market data | Daily (filings quarterly) |
 | rwa_products, rwa_daily | Tokenized real-world asset products: category, issuer, chain, value, holders, DeFi use | Tokenized asset data vendor | Daily |
 | rwa_perps_daily | Open interest and volume in perpetual futures on real-world assets | Derivatives data vendor covering on-chain perpetual exchanges | Daily |
+| tokenization_launches | Launches and announcements: issuer, product, category, chains, structure, status, record keeping, distribution | News feed and issuer announcements, curated by the research team | Weekly |
 | activity_adjusted | Transactions and addresses with bots, wash trading and spam removed | On-chain analytics vendor with an adjusted-activity method | Daily |
 | themes.yaml | Top-of-mind themes with keywords, asset classes and follow-up tools | Research team | On review |
 | news | Headlines with source and link | News API licensed for internal use | Intraday |
@@ -54,6 +55,7 @@ Every tool below exists and is tested on fictional demo data (`demo_data/generat
 | treasury-companies | treasury_monitor, resolve_asset, returns_risk, get_prices, holder_concentration, regulatory_tracker, news_search | treasury_companies, treasury_daily, asset_daily, holder_concentration, regulatory_events, news |
 | tokenization-landscape | tokenization_landscape, get_fund_data, shared_providers, regulatory_tracker, make_chart, news_search | rwa_products, rwa_daily, rwa_perps_daily, fund tables, regulatory_events, news |
 | activity-quality-check | resolve_asset, get_chain_metrics, activity_quality, anomaly_finder, holder_concentration, make_chart | activity_adjusted, asset_daily, holder_concentration |
+| tokenization-competitors | competitor_tracker, tokenization_landscape, shared_providers, get_fund_data, regulatory_tracker, news_search, make_chart | rwa_products, rwa_daily, tokenization_launches, fund tables, regulatory_events, news |
 | top-of-mind | top_of_mind, get_asset_profile, regulatory_tracker, stablecoin_flows, positioning, treasury_monitor, tokenization_landscape, get_incidents, news_search | news, themes.yaml, plus the follow-up tools' data |
 | management-brief | write_report (plus whatever the other skills produced) | Results from other skills |
 

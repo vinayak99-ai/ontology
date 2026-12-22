@@ -24,7 +24,7 @@ TOOLS = {
     "governance_tracker": analyst.governance_tracker, "regulatory_tracker": analyst.regulatory_tracker, "sector_summary": analyst.sector_summary,
     # Value capture, treasuries, tokenization, activity quality
     "value_capture": value.value_capture, "treasury_monitor": value.treasury_monitor, "tokenization_landscape": value.tokenization_landscape,
-    "activity_quality": value.activity_quality,
+    "activity_quality": value.activity_quality, "competitor_tracker": value.competitor_tracker,
     # Top of mind
     "top_of_mind": themes.top_of_mind,
     # Output

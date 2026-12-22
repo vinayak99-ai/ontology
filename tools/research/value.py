@@ -114,3 +114,29 @@ def activity_quality(ws, entity_type: str = "asset", ids: list[str] | None = Non
     return ws.save("activity_quality", g.reset_index().sort_values("organic_share_transactions"),
                    "Sums over the period. Adjusted figures remove bots, wash trading and spam; organic share = adjusted / raw.",
                    notes=["Filters differ by vendor. State which figures you quote: raw or adjusted."], params=dict(start=start, end=end, entity_type=entity_type))
+
+
+def competitor_tracker(ws, start: str | None = None, end: str | None = None, issuer: str | None = None) -> dict:
+    """Who is doing what in tokenization: launches and announcements in the period, market share by issuer now and at the start, growth, categories and blockchains each issuer uses, and how they keep records and distribute."""
+    start, end = ws.period("rwa_daily", start, end, 180)
+    d = ws.t["rwa_daily"].merge(ws.t["rwa_products"], on="product_id")
+    s0, s1 = d[d.date == start].groupby("issuer").market_cap_usd.sum(), d[d.date == end].groupby("issuer").market_cap_usd.sum()
+    l = ws.t["tokenization_launches"]
+    share = pd.DataFrame(dict(value_usd=s1, value_start_usd=s0)).fillna(0)
+    share = share.assign(share_now=share.value_usd / share.value_usd.sum(), share_start=share.value_start_usd / share.value_start_usd.sum())
+    share["share_change_points"] = share.share_now - share.share_start
+    share["growth"] = np.where(share.value_start_usd > 0, share.value_usd / share.value_start_usd.replace(0, np.nan) - 1, np.nan)
+    per = l.groupby("issuer").agg(products=("product", "nunique"), categories=("category", lambda x: ", ".join(sorted(set(x)))),
+                                  chains=("chains", lambda x: ", ".join(sorted({c for v in x for c in v.split(",")}))),
+                                  record_keeping=("record_keeping", lambda x: ", ".join(sorted(set(x)))))
+    table = per.join(share, how="outer").reset_index().rename(columns={"index": "issuer"}).sort_values("value_usd", ascending=False)
+    moves = l[l.date.between(start, end)]
+    if issuer:
+        table, moves = table[table.issuer == issuer], moves[moves.issuer == issuer]
+        if table.empty:
+            raise ToolError(f"Unknown issuer {issuer!r}. Known: {', '.join(sorted(l.issuer.unique()))}")
+    mid = ws.save("tokenization_moves", moves.sort_values("date", ascending=False)[["date", "issuer", "product", "category", "chains", "structure", "status", "record_keeping", "distribution", "launch_size_usd", "source"]],
+                  "Launches and announcements in the period, newest first.", source="Synthetic Newswire (fictional)", params=dict(start=start, end=end))["result_id"]
+    return ws.save("competitor_tracker", table, "Value of each issuer's tokenized products on the last day and the first; share of all tracked tokenized value; categories, blockchains and record keeping across its products.",
+                   notes=[f"Launches and announcements in the period: {mid}", "Announced products have no value until they go live.",
+                          "Share is of tracked products only; issuers outside the data are missing."], params=dict(start=start, end=end))
