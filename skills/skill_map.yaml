@@ -5,7 +5,7 @@ counts:
   tools: 40
   tools_using_semantic_metrics: 7
   tables: 51
-  metrics: 62
+  metrics: 63
   concepts: 40
 skills:
   activity-quality-check:
@@ -666,6 +666,7 @@ skills:
     - top5_validator_share
     - total_revenue
     - tvl
+    - unstaking_wait_days
     concepts:
     - Blockchain
     - DigitalAsset

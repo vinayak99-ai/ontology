@@ -188,7 +188,7 @@ Seven tools work this way today: `rank_protocols`, `value_capture`, `tokenizatio
 - **Roles, not types:** a legal entity can be an issuer, fund manager, transfer agent, custodian, tokenization issuer or data vendor at once. These are relationships and service roles.
 - **Properties the analysis needs**, for example sector, staking figures, quantum exposure and migration plan, holder concentration, futures positioning, buybacks, and which blockchains a fund issues shares on.
 
-**The semantic model** (`digital_assets.semantic_model.yaml`) has 51 tables, 58 joins and 62 metrics. Every metric carries:
+**The semantic model** (`digital_assets.semantic_model.yaml`) has 51 tables, 58 joins and 63 metrics. Every metric carries:
 
 - **A unit:** usd, fraction, count, tokens or basis points.
 - **How it rolls up over time:** `sum` for flows such as fees, `period_end` for levels such as TVL (one date only, never added across dates), `average`, or `maximum`.

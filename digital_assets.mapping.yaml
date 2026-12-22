@@ -384,6 +384,10 @@ concept_mappings:
                 object_mapping:
                   concept: Share
                   expression: staking_daily.top5_validator_share
+              - relationship: unstaking_wait_on
+                object_mapping:
+                  concept: Level
+                  expression: staking_daily.unstaking_wait_days
       - object_mapping:
           referent_mappings:
             - relationship: asset_id

@@ -38,11 +38,14 @@ def staking_overview(ws, asset_ids: list[str] | None = None, start: str | None =
                             validator_count=last_raw.validator_count, top5_validator_share=last.top5_validator_share,
                             top5_change=last.top5_validator_share - first.top5_validator_share, liquid_staking_share=last_raw.liquid_staking_share,
                             restaked_share=last_raw.restaked_share, restaked_change=last_raw.restaked_share - first_raw.restaked_share,
+                            unstaking_queue_share=last_raw.unstaking_queue_share, unstaking_wait_days=last_raw.unstaking_wait_days,
+                            wait_days_change=last_raw.unstaking_wait_days - first_raw.unstaking_wait_days,
                             tokens_slashed=sl.reindex(last.index).fillna(0)))
     out["flags"] = [
         "; ".join(f for f, c in [("top 5 validators above a third of stake", r.top5_validator_share > 1 / 3), ("validator concentration rising", r.top5_change > 0.03),
                                  ("slashing in the period", r.tokens_slashed > 0), ("restaked stake falling", r.restaked_change < -0.01),
-                                 ("real yield below 1%", r.real_yield < 0.01)] if c)
+                                 ("real yield below 1%", r.real_yield < 0.01),
+                                 ("unstaking wait more than doubled", r.wait_days_change > 0 and r.unstaking_wait_days > 2 * (r.unstaking_wait_days - r.wait_days_change))] if c)
         for r in out.itertuples()]
     lid = ws.save("lst_discounts", lst, "Liquid staking token price against its coin, compared with its usual ratio in the 60 days before the period. Negative is a discount.",
                   params=dict(start=start, end=end))["result_id"]

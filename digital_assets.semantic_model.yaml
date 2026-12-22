@@ -2212,6 +2212,18 @@ datasets:
         expression:
           sql: restaked_share
         datatype: Decimal
+      - name: unstaking_queue_share
+        description: Share of supply waiting to unstake
+        expression:
+          sql: unstaking_queue_share
+        datatype: Decimal
+      - name: unstaking_wait_days
+        description: Days a new request waits to unstake
+        expression:
+          sql: unstaking_wait_days
+        datatype: Decimal
+        ai_context:
+          synonyms: [exit queue]
 
   - name: slashing_events
     description: Slashing penalties.
@@ -3379,6 +3391,20 @@ metrics:
     extended_metadata:
       desired_direction: lower_is_better
       unit: fraction
+
+  - name: unstaking_wait_days
+    description: Average days a new request waits to unstake. A long wait explains liquid staking tokens trading
+      below their coin.
+    expression:
+      sql: SUM(staking_daily.unstaking_wait_days) / NULLIF(COUNT(staking_daily.unstaking_wait_days), 0)
+    datatype: Decimal
+    ai_context:
+      synonyms: [exit queue, unstaking queue]
+      instructions: Group or filter by assets.symbol.
+      over_time: average
+    extended_metadata:
+      desired_direction: lower_is_better
+      unit: days
 
   - name: top5_validator_share
     description: Average share of stake held by the five largest validators. Above a third, a few operators could

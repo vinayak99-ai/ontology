@@ -612,7 +612,10 @@ def staking(daily):
         rows.append(pd.DataFrame(dict(asset_id=a, date=DAYS, staked_share=staked, reward_rate=reward + rng.normal(0, 0.001, N), inflation_rate=infl + rng.normal(0, 0.0005, N),
                                       validator_count=(vals * (1 + 0.1 * T)).round(), top5_validator_share=np.clip(top, 0.05, 0.95),
                                       liquid_staking_share=lsd, restaked_share=restaked)))
-    for d, a, amount, cause in [("2025-07-02", "fjd", 1.2e5, "double signing"), ("2026-12-08", "ald", 3.1e6, "restaking operator outage"),
+    for d, a, amount, cause in [("2024-02-11", "dun", 3.5e5, "double signing"), ("2024-06-03", "glc", 8.0e4, "downtime"),
+                                ("2024-11-21", "ald", 2.2e5, "double signing"), ("2025-03-14", "ced", 4.0e4, "downtime"),
+                                ("2025-07-02", "fjd", 1.2e5, "double signing"), ("2025-10-08", "glc", 6.0e4, "double signing"),
+                                ("2026-04-25", "dun", 1.5e5, "downtime"), ("2026-12-08", "ald", 3.1e6, "restaking operator outage"),
                                 ("2026-12-13", "ald", 1.4e6, "restaking operator outage"), ("2026-12-16", "dun", 2.0e5, "downtime")]:
         events.append((pd.Timestamp(d), a, amount, cause))
     return pd.concat(rows, ignore_index=True), pd.DataFrame(events, columns=["date", "asset_id", "tokens_slashed", "cause"])
@@ -623,6 +626,12 @@ def incidents():
         ("i-1", "glide", "2025-06-18", "PRICE_MANIPULATION", 4.2e6), ("i-2", "harborlend", "2025-11-03", "FLASH_LOAN", 9.8e6),
         ("i-3", "spanlink", "2026-02-21", "KEY_COMPROMISE", 31.0e6), ("i-4", "optionelm", "2026-07-09", "SMART_CONTRACT_BUG", 2.1e6),
         ("i-5", "fjordswap", "2026-10-27", "PRICE_MANIPULATION", 1.4e6), ("i-6", "lakeswap", "2026-12-12", "GOVERNANCE", 0.6e6),
+        # Earlier incidents, so security history goes back three years
+        ("i-7", "bridgeway", "2024-01-16", "KEY_COMPROMISE", 48.0e6), ("i-8", "reedswap", "2024-03-05", "TRANSACTION_ORDERING", 0.9e6),
+        ("i-9", "cedarloan", "2024-05-22", "FLASH_LOAN", 6.3e6), ("i-10", "glacierfarm", "2024-08-09", "SMART_CONTRACT_BUG", 3.7e6),
+        ("i-11", "spanlink", "2024-10-30", "SMART_CONTRACT_BUG", 12.5e6), ("i-12", "perpwood", "2024-12-14", "PRICE_MANIPULATION", 2.8e6),
+        ("i-13", "dunex", "2025-02-27", "TRANSACTION_ORDERING", 0.4e6), ("i-14", "vaultcraft", "2025-09-12", "SMART_CONTRACT_BUG", 5.1e6),
+        ("i-15", "harborlend", "2026-04-18", "PRICE_MANIPULATION", 7.6e6), ("i-16", "elmyield", "2026-08-30", "FLASH_LOAN", 1.9e6),
     ], columns=["incident_id", "protocol_id", "date", "attack_vector", "loss_usd"]).assign(date=lambda d: pd.to_datetime(d.date))
 
 
@@ -678,7 +687,7 @@ def semantic_core(t):
     fu = t.pop("funds")
     fu["ledger_role"] = fu.fund_id.map({"f-a": "PRIMARY", "f-b": "INTEGRATED", "f-c": "SECONDARY", "f-d": "PRIMARY", "f-e": "UNDISCLOSED", "f-f": "INTEGRATED"})
     fu["minimum_investment_usd"] = fu.regime.map({"REGISTERED_40_ACT": 1.0, "PRIVATE_3C7": 5e6, "PRIVATE_3C1": 1e5, "NON_US": 1e4})
-    fu["administrator_entity_id"] = None
+    fu["administrator_entity_id"] = fu.fund_id.map({"f-a": "e-adm1", "f-b": "e-adm1", "f-c": "e-adm2", "f-d": "e-adm1", "f-f": "e-adm2"})  # f-e discloses none
     t["tokenized_funds"] = fu[["fund_id", "fund_name", "regime", "eligible_investor", "ledger_role", "minimum_investment_usd", "manager_entity_id",
                                "transfer_agent_entity_id", "administrator_entity_id", "custodian_entity_id", "token_asset_id"]]
     t["security_incidents"] = t.pop("incidents")
@@ -690,14 +699,21 @@ def semantic_core(t):
                                          "Liquid staking": "LIQUID_STAKING", "Oracle": "ORACLE"}).fillna("GENERIC")
     pr["permission_type"] = np.where(pr.protocol_id == "tokenhub", "PERMISSIONED", "PERMISSIONLESS")
     le = t["legal_entities"]
-    le["lei"] = None
+    le["lei"] = [f"SAMPLELEI{i:011d}" for i in range(len(le))]  # fictional, 20 characters like a real LEI
     le["jurisdiction"] = ["US", "CH", "LU", "GB", "US", "US", "IE", "US", "GB", "LU", "US", "US"][: len(le)]
-    t["asset_daily"]["max_supply"] = np.nan
+    le = pd.concat([le, pd.DataFrame(dict(entity_id=["e-adm1", "e-adm2"], entity_name=["Sample Fund Services One", "Sample Fund Services Two"],
+                                          role="Fund administrator", jurisdiction=["US", "IE"]))], ignore_index=True)
+    prof = t["asset_profiles"].set_index("asset_id")
+    capped = set(prof.index[prof.max_supply_capped])
+    first_supply = t["asset_daily"].sort_values("date").groupby("asset_id").circulating_supply.first()
+    cap = {a: float(first_supply[a]) * float(r.uniform(1.3, 2.5)) for a in capped if a in first_supply.index}
+    t["asset_daily"]["max_supply"] = t["asset_daily"].asset_id.map(cap)  # empty where supply is uncapped
     fd = t["fund_daily"]
     fd["tokenized_aum_usd"] = fd.aum_usd * fd.fund_id.map({"f-a": 0.6, "f-b": 1.0, "f-c": 1.0, "f-d": 0.4, "f-e": 1.0, "f-f": 0.8})
     policy = {"NATIVE_COIN": "INFLATIONARY", "STABLECOIN": "ELASTIC", "TOKENIZED_FUND": "ELASTIC", "GOVERNANCE": "FIXED", "UTILITY": "FIXED",
               "OTHER": "FIXED", "WRAPPED": "ELASTIC", "LIQUID_STAKING": "ELASTIC"}
-    t["assets"] = tax.assign(dti_code=None, supply_policy=tax.asset_class.map(policy), primary_chain_id=tax.primary_chain)[
+    dti = {a: f"SMPL{i:05d}" for i, a in enumerate(tax[tax.asset_class.isin(["NATIVE_COIN", "STABLECOIN", "TOKENIZED_FUND"])].asset_id)}  # fictional codes
+    t["assets"] = tax.assign(dti_code=tax.asset_id.map(dti), supply_policy=tax.asset_class.map(policy), primary_chain_id=tax.primary_chain)[
         ["asset_id", "symbol", "asset_name", "dti_code", "asset_class", "supply_policy", "issuer_entity_id", "peg_currency", "peg_mechanism", "fund_id",
          "sector", "primary_chain_id"]]
     rel = tax.dropna(subset=["underlying"])
@@ -749,6 +765,7 @@ def semantic_core(t):
     names = sorted(set(t["rwa_products"].issuer) | set(t["tokenization_launches"].issuer) - set(le.entity_name) - {"see funds table"})
     new = pd.DataFrame(dict(entity_id=[f"e-x{i:02d}" for i in range(len(names))], entity_name=names, role="Tokenized asset issuer", lei=None, jurisdiction="US"))
     le = pd.concat([le, new[~new.entity_name.isin(le.entity_name)]], ignore_index=True)
+    le["lei"] = [f"SAMPLELEI{i:011d}" for i in range(len(le))]  # fictional, 20 characters like a real LEI
     t["legal_entities"] = le
     by_name = le.set_index("entity_name").entity_id
     t["rwa_products"]["issuer_entity_id"] = t["rwa_products"].issuer.map(by_name)
@@ -759,6 +776,13 @@ def semantic_core(t):
     t["news_assets"] = na[na.asset_id.astype(bool)][["news_id", "asset_id"]].reset_index(drop=True)
     t["etps"] = t["etp_flows"][["product_id", "asset_id"]].drop_duplicates().assign(product_name=lambda x: "Sample " + x.asset_id.str.upper() + " exchange-traded product")
     t["token_unlocks"].insert(0, "unlock_id", [f"u-{i:04d}" for i in range(len(t["token_unlocks"]))])
+    sd = t["staking_daily"]
+    base = sd.asset_id.map({"ald": 0.004, "dun": 0.002, "fjd": 0.003, "glc": 0.001, "ced": 0.002}) * sd.staked_share
+    queue = base * np.exp(r.normal(0, 0.2, len(sd)))
+    spike = (sd.asset_id == "ald") & (sd.date >= "2026-12-08")
+    queue[spike] *= np.linspace(4, 9, int(spike.sum()))  # holders queue to leave after the restaking slashing
+    sd["unstaking_queue_share"] = queue  # share of supply waiting to unstake
+    sd["unstaking_wait_days"] = (queue / sd.asset_id.map({"ald": 0.0004, "dun": 0.0006, "fjd": 0.0005, "glc": 0.0005, "ced": 0.0008}) * 1.0).round(1)
     t["slashing_events"].insert(0, "slashing_id", [f"s-{i:03d}" for i in range(len(t["slashing_events"]))])
     import yaml
     themes = yaml.safe_load((Path(__file__).resolve().parent.parent / "skills" / "themes.yaml").read_text())["themes"]

@@ -258,6 +258,7 @@ def test_staking_overview(ws):
     r = call(ws, "staking_overview")
     rows = {x["asset_id"]: x for x in r["rows"]}
     assert "slashing" in rows["ald"]["flags"] and rows["ald"]["restaked_change"] < 0
+    assert "unstaking wait more than doubled" in rows["ald"]["flags"]
     assert rows["dun"]["top5_validator_share"] > 1 / 3
     assert rows["fjd"]["real_yield"] == pytest.approx(rows["fjd"]["reward_rate"] - rows["fjd"]["inflation_rate"], abs=1e-4)
     lst = {x["lst"]: x for x in ws.result(r["notes"][0].split(": ")[1])["frame"].to_dict("records")}

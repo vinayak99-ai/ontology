@@ -614,6 +614,13 @@ concepts:
         multiplicity: ManyToOne
         verbalizes:
           - '{DigitalAsset} top five validators held {Share} of stake on {Date}'
+      - name: unstaking_wait_on
+        roles:
+          - concept: Date
+          - concept: Level
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{DigitalAsset} unstaking requests waited on {Date} {Level} days'
       - name: depin_revenue_on
         roles:
           - concept: Date

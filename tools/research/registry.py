@@ -45,5 +45,5 @@ def call(ws, tool, /, **kwargs):
 SEMANTIC = {
     "rank_protocols": {}, "value_capture": {}, "tokenization_landscape": {}, "competitor_tracker": {}, "shared_providers": {},
     "depin_economics": {"depin_daily": "token rewards valued at each day's price, and node counts, have no semantic metric"},
-    "staking_overview": {"staking_daily": "validator count, liquid staking and restaked shares are shown as reported"},
+    "staking_overview": {"staking_daily": "validator count, liquid staking, restaked shares and the unstaking queue are shown as reported"},
 }

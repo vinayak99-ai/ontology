@@ -1008,6 +1008,7 @@ extensions:
     - "DigitalAsset.staked_share_on"
     - "DigitalAsset.staking_reward_rate_on"
     - "DigitalAsset.top5_validator_share_on"
+    - "DigitalAsset.unstaking_wait_on"
     - "DigitalAsset.depin_revenue_on"
     - "TokenDeployment.supply_on"
     - "Protocol.value_locked_on"
