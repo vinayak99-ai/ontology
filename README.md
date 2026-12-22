@@ -103,7 +103,7 @@ The fictional data has stories planted in it, so demo questions have something t
 
 ## Asking questions
 
-Ask in plain words. Some questions that work well on the demo data:
+Ask in plain words. `examples/demo_prompts.md` has 25 demo prompts with what a good answer finds, follow-up chains and guardrail checks. A few that work well on the demo data:
 
 | Question | Skill the assistant should use |
 |---|---|
@@ -344,7 +344,7 @@ The tests check four things:
 | `tools/semantic_layer.py`, `tools/mcp_server.py` | The semantic layer adapter and its own server |
 | `tools/load_vendor_data.py`, `tools/load_neo4j.py`, `tools/build_graph_model.py`, `tools/build_skill_map.py` | Loaders and generators |
 | `demo_data/` | Generator for the fictional research data, and the list of planted stories |
-| `examples/` | Two demo questions run end to end, with their reports |
+| `examples/` | Demo prompts with expected answers, and two demo questions run end to end with their reports |
 | `graph/` | Neo4j model, constraints and example queries (generated) |
 | `evals/` | Verified questions for testing agents |
 | `docs/` | One-slide overview of the workflow |
