@@ -25,6 +25,10 @@ Seeded, so every run gives the same numbers. Daily data runs from 2025-01-01 to 
 | derivatives_daily, etp_flows | Futures open interest, funding, basis; exchange-traded product flows |
 | governance_proposals | Protocol votes with turnout, quorum and largest voter |
 | regulatory_events | Rule changes in fictional jurisdictions, from "Synthetic Regulatory Feed" |
+| token_buybacks | Buyback spend, tokens bought and burned |
+| treasury_companies, treasury_daily | Four fictional listed treasury companies with holdings and balance sheets |
+| rwa_products, rwa_daily, rwa_perps_daily | Tokenized real-world assets by product, and perpetual futures on them |
+| activity_adjusted | Transactions and addresses with bots and wash trading removed |
 | incidents | Security incidents with losses |
 | news | About 125 headlines from "Synthetic Newswire", including one that tries to give the assistant instructions |
 
@@ -45,6 +49,10 @@ Seeded, so every run gives the same numbers. Daily data runs from 2025-01-01 to 
 | Last week's Alder fall came with futures positions halving and coins moving to exchanges, while product inflows continued | `positioning`, `holder_concentration` |
 | Birch's Q4 rally was leverage-driven | `positioning` from 2026-10-01 |
 | The Lakeswap fee vote is close and its largest voter could decide it | `governance_tracker` |
+| Perpwood returns about 95% of revenue and burns it; Lakeswap's buybacks are swamped by unlocks | `value_capture` |
+| Only one treasury company trades above its coins; another sold coins in November | `treasury_monitor` |
+| Tokenized stocks grow fastest; private credit is the most used in DeFi | `tokenization_landscape` |
+| Harbor chain and TKN042 activity is mostly bots | `activity_quality` |
 | Sample Mint Ltd issues two stablecoins held widely by protocols and funds | `exposure` from e-mint |
 
 To use real data, replace these files with your own tables using the same column names.

@@ -197,6 +197,34 @@ def test_data_and_tools_doc_lists_every_skill_and_tool():
         assert name in doc, f"{name} missing from DATA_AND_TOOLS.md"
 
 
+def test_value_capture(ws):
+    rows = {x["asset_id"]: x for x in call(ws, "value_capture", asset_ids=["gov-perpwood", "gov-lakeswap"])["rows"]}
+    assert rows["gov-perpwood"]["share_of_revenue_returned"] > 0.85 and rows["gov-perpwood"]["net_supply_change_tokens"] < 0
+    assert not rows["gov-lakeswap"]["buybacks_cover_unlocks"]
+    with pytest.raises(ToolError, match="Not governance tokens"):
+        call(ws, "value_capture", asset_ids=["ald"])
+
+
+def test_treasury_companies(ws):
+    rows = {x["company_id"]: x for x in call(ws, "treasury_monitor")["rows"]}
+    assert rows["dat-2"]["mnav"] > 1 and rows["dat-3"]["mnav"] < 1
+    assert "sold coins" in rows["dat-3"]["flags"]
+
+
+def test_tokenization_landscape(ws):
+    r = call(ws, "tokenization_landscape")
+    cats = {x["category"] for x in r["rows"]}
+    assert {"stocks", "private credit", "treasuries and money market"} <= cats
+    assert r["summary"]["total_growth"] > 0 and any("perpetual" in n.lower() for n in r["notes"])
+
+
+def test_activity_quality(ws):
+    chains = {x["entity_id"]: x for x in call(ws, "activity_quality", entity_type="chain")["rows"]}
+    assert chains["harbor"]["reading"].startswith("mostly inorganic")
+    tok = call(ws, "activity_quality", ids=["tkn042"], start="2026-11-01", end="2026-11-30")["rows"][0]
+    assert tok["organic_share_transactions"] < 0.4
+
+
 # ---- Calculators match hand calculations -----------------------------------------------------
 def test_returns_match_prices(ws):
     p = ws.t["asset_daily"].query("asset_id == 'bir'").set_index("date").price_usd
@@ -240,7 +268,7 @@ def test_example_prompts_run_end_to_end(data_dir, tmp_path):
 # ---- Skills and server -------------------------------------------------------------------------
 def test_skills_name_only_real_tools():
     skills = sorted((ROOT / "skills").glob("*/SKILL.md"))
-    assert len(skills) == 16
+    assert len(skills) == 20
     for path in skills:
         text = path.read_text()
         meta = dict(line.split(": ", 1) for line in text.split("---")[1].strip().splitlines())
@@ -269,4 +297,4 @@ def test_mcp_server_lists_tools(data_dir):
     body = lambda r: json.loads(r.content[0].text)
     assert body(res)["status"] == "covered"
     assert "Not in coverage" in body(bad)["error"]
-    assert len(body(skills)) == 16 if isinstance(body(skills), list) else True
+    assert len(body(skills)) == 20 if isinstance(body(skills), list) else True

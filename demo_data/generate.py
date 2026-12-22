@@ -457,6 +457,94 @@ def regulation():
     return df
 
 
+def buybacks(tax, proto_daily, daily):
+    """Daily token buybacks funded by protocol revenue, and tokens burned."""
+    px = daily.set_index(["asset_id", "date"]).price_usd
+    rev = proto_daily.set_index(["protocol_id", "date"]).revenue_usd
+    plan = {"perpwood": (0.95, 1.0), "lakeswap": (0.5, 0.5), "riverlend": (0.3, 0.0), "pinevault": (0.15, 1.0), "dunex": (0.6, 0.2), "stakealder": (0.2, 0.0)}
+    rows = []
+    for pid, (share, burn) in plan.items():
+        a = "gov-" + pid
+        r = rev.loc[pid].reindex(DAYS).to_numpy()
+        spend = r * share * np.clip(rng.normal(1, 0.1, N), 0.5, 1.5)
+        if pid == "pinevault":
+            spend[: at("2026-12-04")] = 0  # programme started after the November vote
+        tokens = spend / px.loc[a].reindex(DAYS).to_numpy()
+        rows.append(pd.DataFrame(dict(asset_id=a, date=DAYS, buyback_usd=spend, tokens_bought=tokens, tokens_burned=tokens * burn)))
+    return pd.concat(rows, ignore_index=True)
+
+
+def treasuries(daily):
+    """Listed companies whose main business is holding crypto."""
+    px = daily.set_index(["asset_id", "date"]).price_usd
+    cos = [("dat-1", "Sample Treasury Corp One", "STC1", "ald", 9.0e8, 1.05e8, 0.3, 0.1),
+           ("dat-2", "Sample Treasury Corp Two", "STC2", "bir", 4.0e6, 2.0e8, 0.1, 0.0),
+           ("dat-3", "Sample Treasury Corp Three", "STC3", "dun", 2.5e7, 6.0e7, 0.45, 0.1),
+           ("dat-4", "Sample Treasury Corp Four", "STC4", "glc", 3.0e7, 4.0e7, 0.0, 0.0)]
+    meta, rows = [], []
+    for cid, name, ticker, a, h0, shares, debt_ratio, pref_ratio in cos:
+        p = px.loc[a].reindex(DAYS).to_numpy()
+        debt, pref = debt_ratio * h0 * p[0], pref_ratio * h0 * p[0]
+        holdings = h0 * np.cumprod(1 + np.where(rng.random(N) < 0.05, rng.uniform(0, 0.03, N), 0))
+        premium = 2.2 * np.exp(-1.2 * T) + 0.75 + rng.normal(0, 0.03, N)  # premiums fading over time
+        if cid == "dat-2":
+            premium += 0.4
+        if cid == "dat-3":
+            premium -= 0.15
+            holdings[at("2026-11-15"):] *= 0.85  # sold coins to pay down debt
+        cash = 5e7 + rng.normal(0, 1e6, N)
+        ev = holdings * p * premium
+        mcap = np.maximum(ev - debt - pref + cash, 0.1 * holdings * p)
+        rows.append(pd.DataFrame(dict(company_id=cid, date=DAYS, holdings_tokens=holdings, share_price_usd=mcap / shares, shares_outstanding=shares,
+                                      debt_usd=debt, preferred_usd=pref, cash_usd=cash)))
+        meta.append(dict(company_id=cid, company_name=name, ticker=ticker, asset_id=a, listing="Sample Exchange"))
+    return pd.DataFrame(meta), pd.concat(rows, ignore_index=True)
+
+
+def tokenization(fund_daily):
+    """Tokenized real-world assets by product, and perpetual futures on real-world assets."""
+    prods = [("rwa-stk1", "Sample Tokenized Stocks Basket", "stocks", "Sample Securities Ltd", "cedar", 2e8, 1.6, 0.04),
+             ("rwa-stk2", "Sample Tokenized Index Fund", "stocks", "Sample Securities Ltd", "alder", 1.2e8, 1.2, 0.03),
+             ("rwa-pc1", "Sample Private Credit Pool", "private credit", "Sample Credit Partners", "alder", 9e8, 0.7, 0.45),
+             ("rwa-pc2", "Sample Trade Finance Notes", "private credit", "Sample Credit Partners", "dune", 3e8, 0.4, 0.3),
+             ("rwa-cm1", "Sample Gold Token", "commodities", "Sample Metals Trust", "alder", 6e8, 0.2, 0.15),
+             ("rwa-re1", "Sample Real Estate Notes", "real estate", "Sample Property Co", "birch", 8e7, 0.1, 0.02),
+             ("rwa-pe1", "Sample Private Equity Feeder", "private equity", "Sample Capital", "alder", 3e7, 2.0, 0.01)]
+    meta, rows = [], []
+    for pid, name, cat, issuer, chain, m0, g, defi in prods:
+        mc = m0 * np.exp(g * T + np.cumsum(rng.normal(0, 0.004, N)))
+        rows.append(pd.DataFrame(dict(product_id=pid, date=DAYS, market_cap_usd=mc, holders=(mc / rng.uniform(2e4, 2e5)).round(), defi_share=np.clip(defi + rng.normal(0, 0.01, N), 0, 1))))
+        meta.append(dict(product_id=pid, product_name=name, category=cat, issuer=issuer, chain_id=chain))
+    for fid, g in fund_daily.groupby("fund_id"):
+        rows.append(pd.DataFrame(dict(product_id="tok-" + fid, date=g.date.values, market_cap_usd=g.aum_usd.values, holders=(g.aum_usd.values / 1e6).round(),
+                                      defi_share=np.clip(0.05 + rng.normal(0, 0.01, len(g)), 0, 1))))
+        meta.append(dict(product_id="tok-" + fid, product_name=f"Sample fund token {fid[-1].upper()}", category="treasuries and money market", issuer="see funds table", chain_id=None))
+    perps = []
+    for cat, oi0, g in [("stocks", 4e8, 2.0), ("commodities", 3e8, 0.8), ("FX", 1e8, 0.5), ("indices", 2e8, 1.5)]:
+        oi = oi0 * np.exp(g * T + np.cumsum(rng.normal(0, 0.02, N)))
+        perps.append(pd.DataFrame(dict(category=cat, date=DAYS, open_interest_usd=oi, volume_usd=oi * rng.uniform(1.5, 3.5) * np.exp(rng.normal(0, 0.3, N)))))
+    return pd.DataFrame(meta), pd.concat(rows, ignore_index=True), pd.concat(perps, ignore_index=True)
+
+
+def activity_adjusted(activity, chain_daily):
+    """Activity with bots, wash trading and spam removed."""
+    rows = []
+    for a, g in activity.groupby("asset_id"):
+        organic = np.clip(rng.uniform(0.55, 0.9) + rng.normal(0, 0.02, len(g)), 0.05, 1)
+        if a in ("tkn042", "tkn117"):
+            organic = organic * np.where(g.date.values >= np.datetime64("2026-11-01"), 0.35, 1)
+        rows.append(pd.DataFrame(dict(entity_type="asset", entity_id=a, date=g.date.values, raw_transactions=g.transactions.values,
+                                      adjusted_transactions=(g.transactions.values * organic).round(), raw_addresses=g.active_addresses.values,
+                                      adjusted_addresses=(g.active_addresses.values * np.clip(organic * 1.1, 0, 1)).round())))
+    for c, g in chain_daily.groupby("chain_id"):
+        base = {"harbor": 0.3, "cedar": 0.55}.get(c, rng.uniform(0.6, 0.85))
+        organic = np.clip(base + rng.normal(0, 0.02, len(g)), 0.05, 1)
+        rows.append(pd.DataFrame(dict(entity_type="chain", entity_id=c, date=g.date.values, raw_transactions=g.transactions.values,
+                                      adjusted_transactions=(g.transactions.values * organic).round(), raw_addresses=g.active_accounts.values,
+                                      adjusted_addresses=(g.active_accounts.values * np.clip(organic * 1.1, 0, 1)).round())))
+    return pd.concat(rows, ignore_index=True)
+
+
 def incidents():
     return pd.DataFrame([
         ("i-1", "glide", "2025-06-18", "PRICE_MANIPULATION", 4.2e6), ("i-2", "harborlend", "2025-11-03", "FLASH_LOAN", 9.8e6),
@@ -495,6 +583,10 @@ def write(folder):
         "asset_profiles": profiles(tax), "holder_concentration": holders(tax), "governance_proposals": governance(), "regulatory_events": regulation(),
     }
     tables["derivatives_daily"], tables["etp_flows"] = derivatives(tax, daily, f)
+    tables["token_buybacks"] = buybacks(tax, proto_daily, daily)
+    tables["treasury_companies"], tables["treasury_daily"] = treasuries(daily)
+    tables["rwa_products"], tables["rwa_daily"], tables["rwa_perps_daily"] = tokenization(fund_daily)
+    tables["activity_adjusted"] = activity_adjusted(tables["asset_activity"], chain_daily)
     for name, df in tables.items():
         df.to_parquet(folder / f"{name}.parquet", index=False)
     return folder, {k: len(v) for k, v in tables.items()}

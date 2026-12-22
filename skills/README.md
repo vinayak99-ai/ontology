@@ -19,6 +19,10 @@ A skill is a written procedure the LLM follows for one kind of question. Skills 
 | governance-watch | Live protocol votes and what they change |
 | regulatory-watch | New rules and enforcement mapped to covered assets |
 | weekly-sector-recap | The weekly market note across the covered universe |
+| value-capture-and-buybacks | Whether protocol revenue reaches token holders, against unlocks; price-to-fees |
+| treasury-companies | Listed companies holding crypto: mNAV, debt, buying or selling |
+| tokenization-landscape | The whole tokenized real-world asset market and its perpetual futures |
+| activity-quality-check | Raw against adjusted activity, run before quoting usage |
 | management-brief | A short dated summary for senior management, built from other skills' results |
 
 Each `SKILL.md` has frontmatter (`name`, `description`), then: when to use it, steps with tool calls, what to output, and checks before answering.

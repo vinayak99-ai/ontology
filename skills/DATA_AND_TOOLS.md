@@ -22,6 +22,11 @@ Every tool below exists and is tested on fictional demo data (`demo_data/generat
 | etp_flows | Exchange-traded product flows and AUM | ETP issuer data or an aggregator | Daily |
 | governance_proposals | Proposals, votes, turnout, quorum, largest voter | Governance platforms and on-chain voting data | Daily |
 | regulatory_events | Rules, proposals, enforcement by jurisdiction | Regulatory news feed or legal research service, reviewed by compliance | Daily |
+| token_buybacks | Buyback spend, tokens bought and burned | On-chain analytics or a buyback tracker | Daily |
+| treasury_companies, treasury_daily | Treasury company holdings, share price, shares, debt, preferred, cash | Company filings and a treasury holdings tracker, plus equity market data | Daily (filings quarterly) |
+| rwa_products, rwa_daily | Tokenized real-world asset products: category, issuer, chain, value, holders, DeFi use | Tokenized asset data vendor | Daily |
+| rwa_perps_daily | Open interest and volume in perpetual futures on real-world assets | Derivatives data vendor covering on-chain perpetual exchanges | Daily |
+| activity_adjusted | Transactions and addresses with bots, wash trading and spam removed | On-chain analytics vendor with an adjusted-activity method | Daily |
 | news | Headlines with source and link | News API licensed for internal use | Intraday |
 | incidents | Security incidents and losses | Security incident database | Daily |
 
@@ -44,10 +49,15 @@ Every tool below exists and is tested on fictional demo data (`demo_data/generat
 | governance-watch | governance_tracker, get_protocol_metrics, exposure, holder_concentration, news_search | governance_proposals, protocol_daily, protocol_holdings, holder_concentration, news |
 | regulatory-watch | regulatory_tracker, list_assets, stablecoin_flows, get_fund_data, news_search | regulatory_events, taxonomy, asset_daily, fund_daily, news |
 | weekly-sector-recap | sector_summary, returns_risk, positioning, stablecoin_flows, peg_monitor, anomaly_finder, token_unlocks, governance_tracker, regulatory_tracker, news_search, make_chart, write_report | Nearly every table |
+| value-capture-and-buybacks | resolve_asset, value_capture, get_protocol_metrics, make_chart, activity_quality, token_unlocks, governance_tracker, news_search | token_buybacks, protocol_daily, token_unlocks, asset_daily, activity_adjusted, governance_proposals, news |
+| treasury-companies | treasury_monitor, resolve_asset, returns_risk, get_prices, holder_concentration, regulatory_tracker, news_search | treasury_companies, treasury_daily, asset_daily, holder_concentration, regulatory_events, news |
+| tokenization-landscape | tokenization_landscape, get_fund_data, shared_providers, regulatory_tracker, make_chart, news_search | rwa_products, rwa_daily, rwa_perps_daily, fund tables, regulatory_events, news |
+| activity-quality-check | resolve_asset, get_chain_metrics, activity_quality, anomaly_finder, holder_concentration, make_chart | activity_adjusted, asset_daily, holder_concentration |
 | management-brief | write_report (plus whatever the other skills produced) | Results from other skills |
 
 ## Gaps to close before going live
 
+- **Vendor changes:** one of the current vendors' crypto data business is being sold to another provider. Check contracts and feed continuity.
 - **DePIN, holder labels and governance data** are the least standard. Confirm a source covers your assets before promising these skills.
 - **asset_profiles** has no vendor; it is a research team record. Agree who fills it in and how often it is reviewed.
 - **Regulatory summaries** need compliance sign-off before they reach senior management.
