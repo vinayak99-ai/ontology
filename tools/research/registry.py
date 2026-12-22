@@ -1,5 +1,5 @@
 """The list of research tools. The MCP server and the tests both read this."""
-from . import analyst, calculators, data, detection, external, graph, output, supply, themes, value
+from . import analyst, calculators, data, detection, external, graph, output, staking, supply, themes, value
 
 TOOLS = {
     # Data
@@ -25,6 +25,8 @@ TOOLS = {
     # Value capture, treasuries, tokenization, activity quality
     "value_capture": value.value_capture, "treasury_monitor": value.treasury_monitor, "tokenization_landscape": value.tokenization_landscape,
     "activity_quality": value.activity_quality, "competitor_tracker": value.competitor_tracker,
+    # Staking
+    "staking_overview": staking.staking_overview,
     # Top of mind
     "top_of_mind": themes.top_of_mind,
     # Output

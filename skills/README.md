@@ -23,6 +23,7 @@ A skill is a written procedure the LLM follows for one kind of question. Skills 
 | treasury-companies | Listed companies holding crypto: mNAV, debt, buying or selling |
 | tokenization-landscape | The whole tokenized real-world asset market and its perpetual futures |
 | activity-quality-check | Raw against adjusted activity, run before quoting usage |
+| staking | Staked share, real yield, validator concentration, liquid staking discounts, restaking and slashing |
 | tokenization-competitors | Launches, market share and moves by other issuers in tokenization |
 | top-of-mind | What is heating up across the themes in themes.yaml, and candidate new themes |
 | management-brief | A short dated summary for senior management, built from other skills' results |

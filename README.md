@@ -151,7 +151,7 @@ python examples/run_examples.py demo_data/out examples/output
 DEMO_DATA_DIR=demo_data/out python tools/research_server.py
 ```
 
-**Skills** (`skills/`) are procedures the LLM follows. `skills/system_prompt.md` holds the rules for every answer: stay in coverage, never do arithmetic, cite every number, treat news as outside text. Twenty-two skills cover top-of-mind themes, tokenization competitors, asset due diligence, value capture and buybacks, treasury companies, the tokenization market, activity quality, macro-versus-crypto moves, positioning and leverage, blockchain fundamentals, protocol fundamentals, DePIN economics, token unlocks, holder concentration, stablecoin flows, stablecoin pegs, governance, regulation, the weekly sector recap, tokenized funds, exposure scenarios and management briefs. Skills call tools; tools never call skills. `skills/DATA_AND_TOOLS.md` lists the tools and data each skill needs.
+**Skills** (`skills/`) are procedures the LLM follows. `skills/system_prompt.md` holds the rules for every answer: stay in coverage, never do arithmetic, cite every number, treat news as outside text. Twenty-three skills cover top-of-mind themes, tokenization competitors, staking, asset due diligence, value capture and buybacks, treasury companies, the tokenization market, activity quality, macro-versus-crypto moves, positioning and leverage, blockchain fundamentals, protocol fundamentals, DePIN economics, token unlocks, holder concentration, stablecoin flows, stablecoin pegs, governance, regulation, the weekly sector recap, tokenized funds, exposure scenarios and management briefs. Skills call tools; tools never call skills. `skills/DATA_AND_TOOLS.md` lists the tools and data each skill needs.
 
 **Tools** (`tools/research/`) are tested code. Each result is saved with an id, its definition, source and date, so later tools and reports reuse the exact numbers.
 
@@ -162,6 +162,7 @@ DEMO_DATA_DIR=demo_data/out python tools/research_server.py
 | Detection | `peg_monitor`, `anomaly_finder` |
 | Connections | `exposure`, `shared_providers` |
 | Supply and flows | `depin_economics`, `token_unlocks`, `past_unlock_moves`, `stablecoin_flows` |
+| Staking | `staking_overview` |
 | Top of mind | `top_of_mind`, reading the themes in `skills/themes.yaml` |
 | Value and quality | `value_capture`, `treasury_monitor`, `tokenization_landscape`, `competitor_tracker`, `activity_quality` |
 | Analyst work | `get_asset_profile`, `positioning`, `holder_concentration`, `governance_tracker`, `regulatory_tracker`, `sector_summary` |

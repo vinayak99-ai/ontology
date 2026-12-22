@@ -254,6 +254,18 @@ def test_competitor_tracker(ws):
         call(ws, "competitor_tracker", issuer="Nobody")
 
 
+def test_staking_overview(ws):
+    r = call(ws, "staking_overview")
+    rows = {x["asset_id"]: x for x in r["rows"]}
+    assert "slashing" in rows["ald"]["flags"] and rows["ald"]["restaked_change"] < 0
+    assert rows["dun"]["top5_validator_share"] > 1 / 3
+    assert rows["fjd"]["real_yield"] == pytest.approx(rows["fjd"]["reward_rate"] - rows["fjd"]["inflation_rate"], abs=1e-4)
+    lst = {x["lst"]: x for x in ws.result(r["notes"][0].split(": ")[1])["frame"].to_dict("records")}
+    assert lst["stald"]["discount_now"] < -0.01
+    with pytest.raises(ToolError, match="No staking data"):
+        call(ws, "staking_overview", asset_ids=["bir"])
+
+
 # ---- Calculators match hand calculations -----------------------------------------------------
 def test_returns_match_prices(ws):
     p = ws.t["asset_daily"].query("asset_id == 'bir'").set_index("date").price_usd
@@ -297,7 +309,7 @@ def test_example_prompts_run_end_to_end(data_dir, tmp_path):
 # ---- Skills and server -------------------------------------------------------------------------
 def test_skills_name_only_real_tools():
     skills = sorted((ROOT / "skills").glob("*/SKILL.md"))
-    assert len(skills) == 22
+    assert len(skills) == 23
     for path in skills:
         text = path.read_text()
         meta = dict(line.split(": ", 1) for line in text.split("---")[1].strip().splitlines())
@@ -326,4 +338,4 @@ def test_mcp_server_lists_tools(data_dir):
     body = lambda r: json.loads(r.content[0].text)
     assert body(res)["status"] == "covered"
     assert "Not in coverage" in body(bad)["error"]
-    assert len(body(skills)) == 22 if isinstance(body(skills), list) else True
+    assert len(body(skills)) == 23 if isinstance(body(skills), list) else True

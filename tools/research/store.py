@@ -8,7 +8,8 @@ import pandas as pd
 TABLES = ["taxonomy", "asset_daily", "asset_activity", "benchmarks", "benchmark_daily", "chains", "chain_daily", "protocols",
           "protocol_daily", "protocol_holdings", "funds", "fund_daily", "fund_chains", "fund_settlement", "legal_entities", "incidents", "news", "depin_daily", "token_unlocks",
           "asset_profiles", "holder_concentration", "governance_proposals", "regulatory_events", "derivatives_daily", "etp_flows",
-          "token_buybacks", "treasury_companies", "treasury_daily", "rwa_products", "rwa_daily", "rwa_perps_daily", "activity_adjusted", "tokenization_launches"]
+          "token_buybacks", "treasury_companies", "treasury_daily", "rwa_products", "rwa_daily", "rwa_perps_daily", "activity_adjusted", "tokenization_launches",
+          "staking_daily", "slashing_events"]
 PREVIEW_ROWS = 40
 
 
@@ -49,7 +50,7 @@ class Workspace:
         self.taxonomy = self.t["taxonomy"]
         self.covered = set(self.taxonomy.asset_id)
         # Coverage applies everywhere: rows about other assets are dropped on load.
-        for name in ["asset_daily", "asset_activity", "protocol_holdings", "depin_daily", "token_unlocks", "asset_profiles", "holder_concentration", "derivatives_daily", "etp_flows", "token_buybacks", "treasury_companies"]:
+        for name in ["asset_daily", "asset_activity", "protocol_holdings", "depin_daily", "token_unlocks", "asset_profiles", "holder_concentration", "derivatives_daily", "etp_flows", "token_buybacks", "treasury_companies", "staking_daily", "slashing_events"]:
             self.t[name] = self.t[name][self.t[name].asset_id.isin(self.covered)]
         self.results, self.charts = {}, {}
         self.output_dir = Path(output_dir or self.dir / "outputs")

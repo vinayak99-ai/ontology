@@ -181,6 +181,8 @@ def asset_daily(tax, f, bench):
     for r in tax[tax.asset_class.isin(["WRAPPED", "LIQUID_STAKING"])].itertuples():
         base = paths[r.underlying] * (1 + rng.normal(0, 0.0008, N))
         paths[r.asset_id] = base * (1.035 ** T if r.asset_class == "LIQUID_STAKING" else 1)
+        if r.asset_id == "stald":
+            paths[r.asset_id][at("2026-12-08"):] *= np.linspace(0.985, 0.965, N - at("2026-12-08"))  # discount after restaking slashing
     for r in tax.itertuples():
         supply = r.supply * (1 + 0.1 * T) * (1 + rng.normal(0, 0.001, N))
         ref = np.full(N, np.nan)
@@ -592,6 +594,30 @@ def launches():
     return df
 
 
+def staking(daily):
+    """Proof-of-stake data per native coin: share staked, rewards, inflation, validators, liquid staking, restaking, slashing."""
+    pos = {"ald": (0.28, 0.034, 0.008, 900000, 0.22), "dun": (0.62, 0.071, 0.052, 1900, 0.29), "fjd": (0.45, 0.052, 0.045, 400, 0.18),
+           "glc": (0.55, 0.06, 0.03, 120, 0.41), "ced": (0.15, 0.04, 0.02, 60, 0.55)}
+    rows, events = [], []
+    for a, (staked0, reward, infl, vals, top5) in pos.items():
+        staked = np.clip(staked0 + np.cumsum(rng.normal(0.0001, 0.0015, N)), 0.05, 0.9)
+        top = np.full(N, top5) + np.cumsum(rng.normal(0, 0.0005, N))
+        lsd = np.clip(0.3 + 0.1 * T + rng.normal(0, 0.005, N), 0, 0.9) if a in ("ald", "dun", "glc") else np.zeros(N)
+        restaked = np.zeros(N)
+        if a == "dun":
+            top = top + np.linspace(0, 0.07, N)  # stake drifting to a few validators
+        if a == "ald":
+            restaked = np.clip(0.05 + 0.12 * T + rng.normal(0, 0.003, N), 0, 0.5)
+            restaked[at("2026-12-08"):] *= np.linspace(1, 0.8, N - at("2026-12-08"))  # exits after slashing
+        rows.append(pd.DataFrame(dict(asset_id=a, date=DAYS, staked_share=staked, reward_rate=reward + rng.normal(0, 0.001, N), inflation_rate=infl + rng.normal(0, 0.0005, N),
+                                      validator_count=(vals * (1 + 0.1 * T)).round(), top5_validator_share=np.clip(top, 0.05, 0.95),
+                                      liquid_staking_share=lsd, restaked_share=restaked)))
+    for d, a, amount, cause in [("2025-07-02", "fjd", 1.2e5, "double signing"), ("2026-12-08", "ald", 3.1e6, "restaking operator outage"),
+                                ("2026-12-13", "ald", 1.4e6, "restaking operator outage"), ("2026-12-16", "dun", 2.0e5, "downtime")]:
+        events.append((pd.Timestamp(d), a, amount, cause))
+    return pd.concat(rows, ignore_index=True), pd.DataFrame(events, columns=["date", "asset_id", "tokens_slashed", "cause"])
+
+
 def incidents():
     return pd.DataFrame([
         ("i-1", "glide", "2025-06-18", "PRICE_MANIPULATION", 4.2e6), ("i-2", "harborlend", "2025-11-03", "FLASH_LOAN", 9.8e6),
@@ -635,6 +661,7 @@ def write(folder):
     tables["rwa_products"], tables["rwa_daily"], tables["rwa_perps_daily"] = tokenization(fund_daily)
     tables["activity_adjusted"] = activity_adjusted(tables["asset_activity"], chain_daily)
     tables["tokenization_launches"] = launches()
+    tables["staking_daily"], tables["slashing_events"] = staking(daily)
     for name, df in tables.items():
         df.to_parquet(folder / f"{name}.parquet", index=False)
     return folder, {k: len(v) for k, v in tables.items()}
