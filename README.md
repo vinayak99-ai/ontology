@@ -188,7 +188,7 @@ Seven tools work this way today: `rank_protocols`, `value_capture`, `tokenizatio
 - **Roles, not types:** a legal entity can be an issuer, fund manager, transfer agent, custodian, tokenization issuer or data vendor at once. These are relationships and service roles.
 - **Properties the analysis needs**, for example sector, staking figures, quantum exposure and migration plan, holder concentration, futures positioning, buybacks, and which blockchains a fund issues shares on.
 
-**The semantic model** (`digital_assets.semantic_model.yaml`) has 51 tables, 58 joins and 63 metrics. Every metric carries:
+**The semantic model** (`digital_assets.semantic_model.yaml`) has 51 tables, 58 joins and 63 metrics. `docs/semantic_layer_overview.md` lists every metric with its meaning, unit and calculation, and every table with its fields. Every metric carries:
 
 - **A unit:** usd, fraction, count, tokens or basis points.
 - **How it rolls up over time:** `sum` for flows such as fees, `period_end` for levels such as TVL (one date only, never added across dates), `average`, or `maximum`.
@@ -259,7 +259,7 @@ This finds duplicate keys, broken joins, unknown classification values and missi
 
 | To... | Do this |
 |---|---|
-| **Add or change a metric** | Edit `digital_assets.semantic_model.yaml`: give it SQL over one table, a unit and `over_time`. Use the `avg_` pattern for levels. If a tool needs it, call `ws.metric("your_metric", ...)` instead of calculating it |
+| **Add or change a metric** | Edit `digital_assets.semantic_model.yaml`: give it SQL over one table, a unit and `over_time`, then run `python tools/build_semantic_overview.py`. Use the `avg_` pattern for levels. If a tool needs it, call `ws.metric("your_metric", ...)` instead of calculating it |
 | **Add a skill** | Create `skills/<name>/SKILL.md` with a name, a one-line description and steps that name existing tools. Run `python tools/build_skill_map.py` |
 | **Add a tool** | Write the function in `tools/research/`, register it in `registry.py`, and get defined numbers through `ws.metric`. If it reads a raw table for a defined number, list the reason in `SEMANTIC` in `registry.py`. Add it to `skills/SEMANTIC_METRICS.md` |
 | **Add a top-of-mind theme** | Add it to `skills/themes.yaml` with keywords, asset classes, why it matters and follow-up tools |
@@ -347,7 +347,7 @@ The tests check four things:
 | `examples/` | Demo prompts with expected answers, and two demo questions run end to end with their reports |
 | `graph/` | Neo4j model, constraints and example queries (generated) |
 | `evals/` | Verified questions for testing agents |
-| `docs/` | One-slide overview of the workflow, and the ontology overview (generated) |
+| `docs/` | One-slide overview of the workflow, and the ontology and semantic layer overviews (generated) |
 | `tests/` | Small fictional sample data and all automated checks |
 
 ---
