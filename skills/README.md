@@ -13,8 +13,16 @@ A skill is a written procedure the LLM follows for one kind of question. Skills 
 | depin-economics | Whether DePIN networks earn more from customers than they pay in token rewards |
 | token-unlocks | Coming token unlocks against supply and volume, and price moves around past ones |
 | stablecoin-flows | Stablecoin minting and burning by coin and blockchain |
+| asset-due-diligence | A standard checklist write-up on one token, with red flags |
+| positioning-and-leverage | Futures, funding and product flows: real buying or leverage? |
+| holder-concentration | Whale and exchange holdings, and how they are changing |
+| governance-watch | Live protocol votes and what they change |
+| regulatory-watch | New rules and enforcement mapped to covered assets |
+| weekly-sector-recap | The weekly market note across the covered universe |
 | management-brief | A short dated summary for senior management, built from other skills' results |
 
 Each `SKILL.md` has frontmatter (`name`, `description`), then: when to use it, steps with tool calls, what to output, and checks before answering.
 
 `system_prompt.md` holds the rules that apply to every answer.
+
+`DATA_AND_TOOLS.md` lists, for every skill, the tools it uses and the data those tools need.

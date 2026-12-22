@@ -145,7 +145,7 @@ def taxonomy():
         k += 1
         add(f"tkn{k:03d}", f"TKN{k:03d}", f"Sample Token {k:03d}", ["UTILITY", "GOVERNANCE", "OTHER"][k % 3], sectors[k % len(sectors)],
             CHAINS[k % len(CHAINS)][0], beta=float(rng.uniform(0.8, 1.8)), vol=float(rng.uniform(0.03, 0.07)),
-            price=float(np.exp(rng.uniform(-4, 4))), supply=float(np.exp(rng.uniform(17, 21))))
+            price=float(np.exp(rng.uniform(-4, 2))), supply=float(np.exp(rng.uniform(17, 21))))
     tax = pd.DataFrame(rows)
     for col in ["issuer_entity_id", "peg_currency", "peg_mechanism", "protocol_id", "fund_id", "underlying"]:
         tax[col] = tax.get(col)
@@ -360,6 +360,103 @@ def unlocks(tax, daily):
     return df.sort_values(["unlock_date", "asset_id"]).reset_index(drop=True)
 
 
+def profiles(tax):
+    """Due diligence facts per token: team, audits, allocations, how value reaches the token."""
+    rows = []
+    for i, r in enumerate(tax[tax.asset_class.isin(["NATIVE_COIN", "GOVERNANCE", "UTILITY", "OTHER"])].itertuples()):
+        team, investors = float(rng.uniform(0.12, 0.25)), float(rng.uniform(0.1, 0.25))
+        treasury = float(rng.uniform(0.1, 0.25))
+        row = dict(asset_id=r.asset_id, launch_date=START - pd.Timedelta(days=int(rng.integers(200, 2500))), team_public=bool(i % 7),
+                   audits=int(rng.integers(1, 5)), last_audit_date=END - pd.Timedelta(days=int(rng.integers(30, 600))),
+                   alloc_team=team, alloc_investors=investors, alloc_treasury=treasury, alloc_community=1 - team - investors - treasury,
+                   value_accrual=["fee share", "buyback", "staking rewards", "none"][i % 4], max_supply_capped=bool(i % 3),
+                   admin_key="multisig" if i % 5 else "single key", governance="token vote" if r.asset_class == "GOVERNANCE" else "foundation")
+        if r.asset_id == "tkn042":
+            row.update(team_public=False, audits=0, last_audit_date=pd.NaT, alloc_team=0.38, alloc_investors=0.22, alloc_treasury=0.2, alloc_community=0.2,
+                       value_accrual="none", admin_key="single key")
+        rows.append(row)
+    return pd.DataFrame(rows)
+
+
+def derivatives(tax, daily, f):
+    """Perpetual futures open interest, funding and basis, and exchange-traded product flows."""
+    ids = list(tax[tax.asset_class == "NATIVE_COIN"].asset_id) + ["gov-lakeswap", "gov-riverlend", "gov-stakealder"]
+    cap = daily.set_index(["asset_id", "date"]).market_cap_usd
+    rows = []
+    for a in ids:
+        mc = cap.loc[a].reindex(DAYS).to_numpy()
+        lev = 0.04 + 0.01 * np.sin(T * 4 + len(a)) + rng.normal(0, 0.002, N)
+        funding = 0.0001 + 0.0003 * pd.Series(f["crypto"]).rolling(10, min_periods=1).mean().to_numpy() * 40 + rng.normal(0, 0.00004, N)
+        if a == "bir":
+            i = at("2026-10-01")
+            lev[i:] *= np.linspace(1, 2.2, N - i)
+            funding[i:] += np.linspace(0, 0.0005, N - i)
+        if a in ("ald", "ced", "elm", "gov-lakeswap"):
+            lev[LAST_WEEK - 14:LAST_WEEK] *= 1.35
+            lev[LAST_WEEK:] *= np.linspace(1.3, 0.75, 7)
+            funding[LAST_WEEK:] = rng.normal(-0.0002, 0.00005, 7)
+        rows.append(pd.DataFrame(dict(asset_id=a, date=DAYS, open_interest_usd=mc * lev, funding_rate_8h=funding,
+                                      basis_annualised=funding * 3 * 365 * 0.8 + rng.normal(0, 0.005, N), long_short_ratio=1 + funding * 1500)))
+    deriv = pd.concat(rows, ignore_index=True)
+    etp = []
+    for a, base in [("ald", 4e9), ("bir", 1.5e9)]:
+        flow = base * rng.normal(0.0004, 0.004, N) + base * 0.01 * f["crypto"]
+        if a == "ald":
+            flow[LAST_WEEK - 1:] = base * rng.normal(0.001, 0.0005, 8)  # buyers kept coming while leverage unwound
+        etp.append(pd.DataFrame(dict(product_id=f"etp-{a}", asset_id=a, date=DAYS, net_flow_usd=np.where(DAYS.dayofweek < 5, flow, 0),
+                                     aum_usd=base * np.exp(np.cumsum(f["crypto"])) + np.cumsum(flow))))
+    return deriv, pd.concat(etp, ignore_index=True)
+
+
+def holders(tax):
+    """Weekly holder concentration: share held by the largest wallets and by exchanges."""
+    weeks = pd.date_range(START, END, freq="W-FRI")
+    rows = []
+    for i, r in enumerate(tax[~tax.asset_class.isin(["TOKENIZED_FUND"])].itertuples()):
+        top10 = float(rng.uniform(0.15, 0.45))
+        drift = rng.normal(0, 0.0005, len(weeks)).cumsum()
+        t10 = np.clip(top10 + drift, 0.05, 0.95)
+        if r.asset_id == "tkn042":
+            t10 = np.clip(t10 + np.linspace(0, 0.3, len(weeks)) ** 2 * 3, 0, 0.8)
+        exch = np.clip(rng.uniform(0.1, 0.3) + rng.normal(0, 0.003, len(weeks)).cumsum(), 0.02, 0.6)
+        if r.asset_id == "ald":
+            exch[-2:] += [0.03, 0.05]  # coins moving to exchanges before the sell-off
+        rows.append(pd.DataFrame(dict(asset_id=r.asset_id, date=weeks, top10_share=t10, top100_share=np.clip(t10 * 1.6, 0, 0.98),
+                                      exchange_share=exch, holder_count=(rng.uniform(5e3, 2e6) * np.exp(rng.uniform(-0.1, 0.4) * np.arange(len(weeks)) / 52)).round())))
+    return pd.concat(rows, ignore_index=True)
+
+
+def governance():
+    """Governance proposals for protocols."""
+    rows = [("lakeswap", "Cut liquidity provider fee share from 0.30% to 0.20%", "fees", "2026-12-12", "2026-12-26", "active", 0.48, 0.52, 0.04, 0.03),
+            ("riverlend", "Add USDG1 as collateral with a 75% loan-to-value limit", "risk", "2026-12-10", "2026-12-24", "active", 0.81, 0.19, 0.06, 0.04),
+            ("pinevault", "Spend 15% of treasury on token buybacks", "treasury", "2026-11-20", "2026-12-04", "passed", 0.66, 0.34, 0.09, 0.05),
+            ("bridgeway", "Upgrade bridge contracts to version 3", "upgrade", "2026-12-15", "2026-12-29", "active", 0.93, 0.07, 0.02, 0.05),
+            ("stakealder", "Raise validator commission to 12%", "fees", "2026-10-01", "2026-10-15", "failed", 0.31, 0.69, 0.11, 0.05),
+            ("tokenhub", "Onboard Sample Treasury Fund C as collateral", "risk", "2026-12-01", "2026-12-15", "passed", 0.88, 0.12, 0.07, 0.04)]
+    df = pd.DataFrame(rows, columns=["protocol_id", "title", "category", "start_date", "end_date", "status", "votes_for_share", "votes_against_share", "turnout_share", "quorum_share"])
+    df["proposal_id"] = [f"p-{i:03d}" for i in range(len(df))]
+    df["top_voter_share"] = [0.31, 0.12, 0.18, 0.09, 0.22, 0.15]
+    for c in ("start_date", "end_date"):
+        df[c] = pd.to_datetime(df[c])
+    return df
+
+
+def regulation():
+    """Fictional rule changes in fictional places."""
+    rows = [("2026-12-15", "Northland", "stablecoins", "proposed", "STABLECOIN", "Draft rule would require stablecoin issuers to hold reserves only in cash and short-term government debt."),
+            ("2026-12-03", "Northland", "tokenized funds", "final", "TOKENIZED_FUND", "Final guidance lets registered funds keep share records on a blockchain with an approved transfer agent."),
+            ("2026-11-18", "Eastmark", "staking", "enforcement", "LIQUID_STAKING", "Regulator fined a staking service for not registering; liquid staking tokens named in the order."),
+            ("2026-10-22", "Southport", "custody", "final", "NATIVE_COIN", "Banks may hold crypto for clients if assets are kept separate from the bank's own."),
+            ("2026-09-09", "Eastmark", "stablecoins", "final", "STABLECOIN", "Algorithmic stablecoins may not be marketed to retail investors."),
+            ("2026-12-11", "Westvale", "DeFi", "proposed", "GOVERNANCE", "Consultation on whether token-voted protocols count as unregistered businesses.")]
+    df = pd.DataFrame(rows, columns=["date", "jurisdiction", "topic", "status", "asset_class", "summary"])
+    df["date"] = pd.to_datetime(df["date"])
+    df["event_id"] = [f"reg-{i:03d}" for i in range(len(df))]
+    df["source"] = "Synthetic Regulatory Feed"
+    return df
+
+
 def incidents():
     return pd.DataFrame([
         ("i-1", "glide", "2025-06-18", "PRICE_MANIPULATION", 4.2e6), ("i-2", "harborlend", "2025-11-03", "FLASH_LOAN", 9.8e6),
@@ -395,7 +492,9 @@ def write(folder):
         "protocol_holdings": holdings, "funds": fund_meta, "fund_daily": fund_daily, "fund_chains": fund_chains,
         "fund_settlement": fund_settle, "legal_entities": pd.DataFrame(ENTITIES, columns=["entity_id", "entity_name", "role"]),
         "incidents": incidents(), "news": news(tax), "depin_daily": depin(tax, daily), "token_unlocks": unlocks(tax, daily),
+        "asset_profiles": profiles(tax), "holder_concentration": holders(tax), "governance_proposals": governance(), "regulatory_events": regulation(),
     }
+    tables["derivatives_daily"], tables["etp_flows"] = derivatives(tax, daily, f)
     for name, df in tables.items():
         df.to_parquet(folder / f"{name}.parquet", index=False)
     return folder, {k: len(v) for k, v in tables.items()}

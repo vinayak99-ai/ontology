@@ -156,6 +156,47 @@ def test_stablecoin_flows_show_burn_during_depeg(ws):
     assert chains["row_count"] == 8 and all(x["supply_end_usd"] > 0 for x in chains["rows"])
 
 
+def test_due_diligence_red_flags(ws):
+    r = call(ws, "get_asset_profile", asset_ids=["tkn042"])
+    flags = r["rows"][0]["red_flags"]
+    for f in ["anonymous team", "no audits", "insiders hold over half", "no value flows"]:
+        assert f in flags
+
+
+def test_positioning_readings(ws):
+    week = call(ws, "positioning", asset_ids=["ald"])["rows"][0]
+    assert week["reading"].startswith("leverage unwinding") and week["etp_net_flow_usd"] > 0
+    rally = call(ws, "positioning", asset_ids=["bir"], start="2026-10-01")["rows"][0]
+    assert rally["reading"].startswith("leverage-driven rally")
+    with pytest.raises(ToolError, match="No futures data"):
+        call(ws, "positioning", asset_ids=["tkn001"])
+
+
+def test_holder_flags(ws):
+    rows = {x["asset_id"]: x for x in call(ws, "holder_concentration", asset_ids=["tkn042", "ald"])["rows"]}
+    assert rows["tkn042"]["top10_share"] > 0.5 and rows["tkn042"]["flag"]
+    assert rows["ald"]["exchange_change"] > 0.03
+
+
+def test_governance_regulation_and_recap(ws):
+    g = call(ws, "governance_tracker", status="active")
+    lake = next(x for x in g["rows"] if x["protocol_id"] == "lakeswap")
+    assert lake["close_vote"] and lake["one_voter_decides"]
+    reg = call(ws, "regulatory_tracker", asset_class="STABLECOIN")
+    assert reg["row_count"] >= 1 and reg["rows"][0]["covered_assets_in_class"] == 6
+    rec = call(ws, "sector_summary")
+    assert rec["summary"]["all_covered_weighted_return"] < 0 and rec["row_count"] > 10
+
+
+def test_data_and_tools_doc_lists_every_skill_and_tool():
+    doc = (ROOT / "skills" / "DATA_AND_TOOLS.md").read_text()
+    for p in (ROOT / "skills").glob("*/SKILL.md"):
+        assert f"| {p.parent.name} |" in doc
+    no_skill_yet = {"event_study", "portfolio_blend", "get_benchmarks"} - set(re.findall(r"[a-z_]+", doc))
+    for name in set(TOOLS) - no_skill_yet:
+        assert name in doc, f"{name} missing from DATA_AND_TOOLS.md"
+
+
 # ---- Calculators match hand calculations -----------------------------------------------------
 def test_returns_match_prices(ws):
     p = ws.t["asset_daily"].query("asset_id == 'bir'").set_index("date").price_usd
@@ -199,7 +240,7 @@ def test_example_prompts_run_end_to_end(data_dir, tmp_path):
 # ---- Skills and server -------------------------------------------------------------------------
 def test_skills_name_only_real_tools():
     skills = sorted((ROOT / "skills").glob("*/SKILL.md"))
-    assert len(skills) == 10
+    assert len(skills) == 16
     for path in skills:
         text = path.read_text()
         meta = dict(line.split(": ", 1) for line in text.split("---")[1].strip().splitlines())
@@ -228,4 +269,4 @@ def test_mcp_server_lists_tools(data_dir):
     body = lambda r: json.loads(r.content[0].text)
     assert body(res)["status"] == "covered"
     assert "Not in coverage" in body(bad)["error"]
-    assert len(body(skills)) == 10 if isinstance(body(skills), list) else True
+    assert len(body(skills)) == 16 if isinstance(body(skills), list) else True
