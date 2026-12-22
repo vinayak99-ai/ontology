@@ -25,4 +25,4 @@ Each `SKILL.md` has frontmatter (`name`, `description`), then: when to use it, s
 
 `system_prompt.md` holds the rules that apply to every answer.
 
-`DATA_AND_TOOLS.md` lists, for every skill, the tools it uses and the data those tools need.
+`DATA_AND_TOOLS.md` lists, for every skill, the tools it uses and the data those tools need. `data_points.csv` is the same need as a checklist of 72 data points, to fill in with vendor and availability.
