@@ -175,7 +175,7 @@ def test_example_prompts_run_end_to_end(data_dir, tmp_path):
 # ---- Skills and server -------------------------------------------------------------------------
 def test_skills_name_only_real_tools():
     skills = sorted((ROOT / "skills").glob("*/SKILL.md"))
-    assert len(skills) == 6
+    assert len(skills) == 7
     for path in skills:
         text = path.read_text()
         meta = dict(line.split(": ", 1) for line in text.split("---")[1].strip().splitlines())
@@ -204,4 +204,4 @@ def test_mcp_server_lists_tools(data_dir):
     body = lambda r: json.loads(r.content[0].text)
     assert body(res)["status"] == "covered"
     assert "Not in coverage" in body(bad)["error"]
-    assert len(body(skills)) == 6 if isinstance(body(skills), list) else True
+    assert len(body(skills)) == 7 if isinstance(body(skills), list) else True

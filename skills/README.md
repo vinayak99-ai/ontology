@@ -5,6 +5,7 @@ A skill is a written procedure the LLM follows for one kind of question. Skills 
 | Skill | Use it for |
 |---|---|
 | macro-vs-crypto-move | "Why did X fall?" Was it the wider market or something specific to crypto? |
+| blockchain-fundamentals | Comparing blockchains on fees, accounts, transactions and stablecoins against their coin price |
 | protocol-fundamentals | Ranking protocols on fees, revenue and TVL; spotting weak usage |
 | stablecoin-peg-review | Peg breaks, how long they lasted and what news came with them |
 | tokenized-fund-landscape | Tokenized fund growth, yields against T-bills, shared service providers |
