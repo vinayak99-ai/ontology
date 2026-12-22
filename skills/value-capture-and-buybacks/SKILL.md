@@ -7,7 +7,7 @@ description: Judges whether a protocol's revenue actually reaches its token hold
 ## Steps
 1. `resolve_asset` for each token; it must be the governance token of a protocol.
 2. `value_capture` over the period (default last 90 days): fees, revenue, buybacks, share of revenue returned, burns, unlocks now and over the next 90 days, net supply change, price-to-fees and price-to-revenue.
-3. `get_protocol_metrics` for those protocols over the last 180 days, then `make_chart` of revenue_usd, to see whether the revenue paying for buybacks is rising or falling.
+3. `get_protocol_metrics` for those protocols over the last 180 days, then `make_chart` of protocol_revenue_usd, to see whether the revenue paying for buybacks is rising or falling.
 4. `activity_quality` for the tokens, so multiples are not built on inflated usage.
 5. `token_unlocks` for the next 180 days, for unlocks beyond the 90 days in step 2.
 6. `governance_tracker` for the protocols, since buybacks are often set or changed by vote.

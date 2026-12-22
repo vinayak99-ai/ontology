@@ -45,6 +45,15 @@ concept_mappings:
             object_mapping:
               concept: JurisdictionCode
               expression: legal_entities.jurisdiction WHERE ( legal_entities.jurisdiction IS NOT NULL )
+      - object_mapping:
+          referent_mappings:
+            - relationship: entity_id
+              expression: legal_entities.entity_id WHERE ( legal_entities.role IS NOT NULL )
+        children:
+          - relationship: plays_role
+            object_mapping:
+              concept: ServiceRole
+              expression: legal_entities.role WHERE ( legal_entities.role IS NOT NULL )
 
   - concept: Blockchain
     object_mappings:
@@ -92,6 +101,27 @@ concept_mappings:
               referent_mappings:
                 - relationship: asset_id
                   expression: blockchains.fee_asset_id WHERE ( blockchains.fee_asset_id IS NOT NULL )
+      - object_mapping:
+          referent_mappings:
+            - relationship: chain_id
+              expression: chain_daily.chain_id
+        children:
+          - object_mapping:
+              concept: Date
+              expression: chain_daily.date
+            children:
+              - relationship: fees_on
+                object_mapping:
+                  concept: UsdAmount
+                  expression: chain_daily.fees_usd
+              - relationship: active_accounts_on
+                object_mapping:
+                  concept: AccountCount
+                  expression: chain_daily.active_accounts
+              - relationship: stablecoin_supply_on
+                object_mapping:
+                  concept: UsdAmount
+                  expression: chain_daily.stablecoin_supply_usd
 
   - concept: DigitalAsset
     object_mappings:
@@ -177,6 +207,26 @@ concept_mappings:
       - object_mapping:
           referent_mappings:
             - relationship: asset_id
+              expression: assets.asset_id WHERE ( assets.sector IS NOT NULL )
+        children:
+          - relationship: sector
+            object_mapping:
+              concept: Sector
+              expression: assets.sector WHERE ( assets.sector IS NOT NULL )
+      - object_mapping:
+          referent_mappings:
+            - relationship: asset_id
+              expression: assets.asset_id WHERE ( assets.primary_chain_id IS NOT NULL )
+        children:
+          - relationship: primary_blockchain
+            object_mapping:
+              concept: Blockchain
+              referent_mappings:
+                - relationship: chain_id
+                  expression: assets.primary_chain_id WHERE ( assets.primary_chain_id IS NOT NULL )
+      - object_mapping:
+          referent_mappings:
+            - relationship: asset_id
               expression: asset_relations.from_asset_id WHERE ( asset_relations.relation_type == 'WRAPS' )
         children:
           - relationship: wraps
@@ -232,6 +282,121 @@ concept_mappings:
                 object_mapping:
                   concept: UsdAmount
                   expression: asset_daily.volume_usd
+      - object_mapping:
+          referent_mappings:
+            - relationship: asset_id
+              expression: asset_profiles.asset_id
+        children:
+          - relationship: audits
+            object_mapping:
+              concept: Count
+              expression: asset_profiles.audits
+          - relationship: value_accrual
+            object_mapping:
+              concept: Category
+              expression: asset_profiles.value_accrual
+          - relationship: admin_key
+            object_mapping:
+              concept: Category
+              expression: asset_profiles.admin_key
+          - relationship: exposed_key_share
+            object_mapping:
+              concept: Share
+              expression: asset_profiles.exposed_key_supply_share
+          - relationship: quantum_migration
+            object_mapping:
+              concept: Category
+              expression: asset_profiles.quantum_migration
+      - object_mapping:
+          referent_mappings:
+            - relationship: asset_id
+              expression: asset_activity.asset_id
+        children:
+          - object_mapping:
+              concept: Date
+              expression: asset_activity.date
+            children:
+              - relationship: active_addresses_on
+                object_mapping:
+                  concept: AccountCount
+                  expression: asset_activity.active_addresses
+      - object_mapping:
+          referent_mappings:
+            - relationship: asset_id
+              expression: holder_concentration.asset_id
+        children:
+          - object_mapping:
+              concept: Date
+              expression: holder_concentration.date
+            children:
+              - relationship: top10_holder_share_on
+                object_mapping:
+                  concept: Share
+                  expression: holder_concentration.top10_share
+      - object_mapping:
+          referent_mappings:
+            - relationship: asset_id
+              expression: derivatives_daily.asset_id
+        children:
+          - object_mapping:
+              concept: Date
+              expression: derivatives_daily.date
+            children:
+              - relationship: open_interest_on
+                object_mapping:
+                  concept: UsdAmount
+                  expression: derivatives_daily.open_interest_usd
+              - relationship: funding_rate_on
+                object_mapping:
+                  concept: Level
+                  expression: derivatives_daily.funding_rate_8h
+      - object_mapping:
+          referent_mappings:
+            - relationship: asset_id
+              expression: token_buybacks.asset_id
+        children:
+          - object_mapping:
+              concept: Date
+              expression: token_buybacks.date
+            children:
+              - relationship: bought_back_on
+                object_mapping:
+                  concept: UsdAmount
+                  expression: token_buybacks.buyback_usd
+      - object_mapping:
+          referent_mappings:
+            - relationship: asset_id
+              expression: staking_daily.asset_id
+        children:
+          - object_mapping:
+              concept: Date
+              expression: staking_daily.date
+            children:
+              - relationship: staked_share_on
+                object_mapping:
+                  concept: Share
+                  expression: staking_daily.staked_share
+              - relationship: staking_reward_rate_on
+                object_mapping:
+                  concept: AnnualRate
+                  expression: staking_daily.reward_rate
+              - relationship: top5_validator_share_on
+                object_mapping:
+                  concept: Share
+                  expression: staking_daily.top5_validator_share
+      - object_mapping:
+          referent_mappings:
+            - relationship: asset_id
+              expression: depin_daily.asset_id
+        children:
+          - object_mapping:
+              concept: Date
+              expression: depin_daily.date
+            children:
+              - relationship: depin_revenue_on
+                object_mapping:
+                  concept: UsdAmount
+                  expression: depin_daily.revenue_usd
 
   - concept: TokenDeployment
     object_mappings:
@@ -326,6 +491,17 @@ concept_mappings:
               referent_mappings:
                 - relationship: chain_id
                   expression: protocol_deployments.chain_id
+      - object_mapping:
+          referent_mappings:
+            - relationship: protocol_id
+              expression: protocol_holdings.protocol_id
+        children:
+          - relationship: holds
+            object_mapping:
+              concept: DigitalAsset
+              referent_mappings:
+                - relationship: asset_id
+                  expression: protocol_holdings.asset_id
       - object_mapping:
           referent_mappings:
             - relationship: protocol_id
@@ -512,6 +688,28 @@ concept_mappings:
                 object_mapping:
                   concept: AnnualRate
                   expression: fund_daily.net_yield_7d
+      - object_mapping:
+          referent_mappings:
+            - relationship: fund_id
+              expression: fund_chains.fund_id
+        children:
+          - relationship: issues_shares_on
+            object_mapping:
+              concept: Blockchain
+              referent_mappings:
+                - relationship: chain_id
+                  expression: fund_chains.chain_id
+      - object_mapping:
+          referent_mappings:
+            - relationship: fund_id
+              expression: fund_settlement.fund_id
+        children:
+          - relationship: settles_in
+            object_mapping:
+              concept: DigitalAsset
+              referent_mappings:
+                - relationship: asset_id
+                  expression: fund_settlement.asset_id
 
   - concept: SecurityIncident
     object_mappings:
@@ -547,3 +745,455 @@ concept_mappings:
             object_mapping:
               concept: UsdAmount
               expression: security_incidents.loss_usd WHERE ( security_incidents.loss_usd IS NOT NULL )
+
+  - concept: Benchmark
+    object_mappings:
+      - referent_mappings:
+          - relationship: benchmark_id
+            expression: benchmarks.benchmark_id
+    link_mappings:
+      - object_mapping:
+          referent_mappings:
+            - relationship: benchmark_id
+              expression: benchmarks.benchmark_id
+        children:
+          - relationship: name
+            object_mapping:
+              concept: Text
+              expression: benchmarks.name
+      - object_mapping:
+          referent_mappings:
+            - relationship: benchmark_id
+              expression: benchmark_daily.benchmark_id
+        children:
+          - object_mapping:
+              concept: Date
+              expression: benchmark_daily.date
+            children:
+              - relationship: value_on
+                object_mapping:
+                  concept: Level
+                  expression: benchmark_daily.value
+
+  - concept: VendorIdentifier
+    object_mappings:
+      - referent_mappings:
+          - relationship: vendor
+            expression: asset_identifiers.vendor
+          - relationship: code
+            expression: asset_identifiers.vendor_asset_id
+    link_mappings:
+      - object_mapping:
+          referent_mappings:
+            - relationship: vendor
+              expression: asset_identifiers.vendor
+            - relationship: code
+              expression: asset_identifiers.vendor_asset_id
+        children:
+          - relationship: identifies
+            object_mapping:
+              concept: DigitalAsset
+              referent_mappings:
+                - relationship: asset_id
+                  expression: asset_identifiers.asset_id
+
+  - concept: TokenUnlock
+    object_mappings:
+      - referent_mappings:
+          - relationship: unlock_id
+            expression: token_unlocks.unlock_id
+    link_mappings:
+      - object_mapping:
+          referent_mappings:
+            - relationship: unlock_id
+              expression: token_unlocks.unlock_id
+        children:
+          - relationship: releases
+            object_mapping:
+              concept: DigitalAsset
+              referent_mappings:
+                - relationship: asset_id
+                  expression: token_unlocks.asset_id
+          - relationship: scheduled_for
+            object_mapping:
+              concept: Date
+              expression: token_unlocks.unlock_date
+          - relationship: quantity
+            object_mapping:
+              concept: TokenQuantity
+              expression: token_unlocks.tokens
+          - relationship: recipient
+            object_mapping:
+              concept: Category
+              expression: token_unlocks.recipient
+
+  - concept: SlashingEvent
+    object_mappings:
+      - referent_mappings:
+          - relationship: slashing_id
+            expression: slashing_events.slashing_id
+    link_mappings:
+      - object_mapping:
+          referent_mappings:
+            - relationship: slashing_id
+              expression: slashing_events.slashing_id
+        children:
+          - relationship: slashed
+            object_mapping:
+              concept: DigitalAsset
+              referent_mappings:
+                - relationship: asset_id
+                  expression: slashing_events.asset_id
+          - relationship: occurred_on
+            object_mapping:
+              concept: Date
+              expression: slashing_events.date
+          - relationship: quantity
+            object_mapping:
+              concept: TokenQuantity
+              expression: slashing_events.tokens_slashed
+          - relationship: cause
+            object_mapping:
+              concept: Text
+              expression: slashing_events.cause
+
+  - concept: GovernanceProposal
+    object_mappings:
+      - referent_mappings:
+          - relationship: proposal_id
+            expression: governance_proposals.proposal_id
+    link_mappings:
+      - object_mapping:
+          referent_mappings:
+            - relationship: proposal_id
+              expression: governance_proposals.proposal_id
+        children:
+          - relationship: concerns
+            object_mapping:
+              concept: Protocol
+              referent_mappings:
+                - relationship: protocol_id
+                  expression: governance_proposals.protocol_id
+          - relationship: title
+            object_mapping:
+              concept: Text
+              expression: governance_proposals.title
+          - relationship: category
+            object_mapping:
+              concept: Category
+              expression: governance_proposals.category
+          - relationship: status
+            object_mapping:
+              concept: Category
+              expression: governance_proposals.status
+          - relationship: ends_on
+            object_mapping:
+              concept: Date
+              expression: governance_proposals.end_date
+          - relationship: votes_for
+            object_mapping:
+              concept: Share
+              expression: governance_proposals.votes_for_share
+          - relationship: turnout
+            object_mapping:
+              concept: Share
+              expression: governance_proposals.turnout_share
+          - relationship: quorum
+            object_mapping:
+              concept: Share
+              expression: governance_proposals.quorum_share
+          - relationship: largest_voter
+            object_mapping:
+              concept: Share
+              expression: governance_proposals.top_voter_share
+
+  - concept: RegulatoryEvent
+    object_mappings:
+      - referent_mappings:
+          - relationship: event_id
+            expression: regulatory_events.event_id
+    link_mappings:
+      - object_mapping:
+          referent_mappings:
+            - relationship: event_id
+              expression: regulatory_events.event_id
+        children:
+          - relationship: occurred_on
+            object_mapping:
+              concept: Date
+              expression: regulatory_events.date
+          - relationship: jurisdiction
+            object_mapping:
+              concept: Text
+              expression: regulatory_events.jurisdiction
+          - relationship: topic
+            object_mapping:
+              concept: Category
+              expression: regulatory_events.topic
+          - relationship: status
+            object_mapping:
+              concept: Category
+              expression: regulatory_events.status
+          - relationship: affects_class
+            object_mapping:
+              concept: AssetClass
+              expression: regulatory_events.asset_class
+          - relationship: summary
+            object_mapping:
+              concept: Text
+              expression: regulatory_events.summary
+
+  - concept: NewsItem
+    object_mappings:
+      - referent_mappings:
+          - relationship: news_id
+            expression: news.news_id
+    link_mappings:
+      - object_mapping:
+          referent_mappings:
+            - relationship: news_id
+              expression: news.news_id
+        children:
+          - relationship: published_on
+            object_mapping:
+              concept: Date
+              expression: news.date
+          - relationship: headline
+            object_mapping:
+              concept: Text
+              expression: news.headline
+          - relationship: source
+            object_mapping:
+              concept: Text
+              expression: news.source
+      - object_mapping:
+          referent_mappings:
+            - relationship: news_id
+              expression: news_assets.news_id
+        children:
+          - relationship: mentions
+            object_mapping:
+              concept: DigitalAsset
+              referent_mappings:
+                - relationship: asset_id
+                  expression: news_assets.asset_id
+
+  - concept: Theme
+    object_mappings:
+      - referent_mappings:
+          - relationship: theme_id
+            expression: themes.theme_id
+    link_mappings:
+      - object_mapping:
+          referent_mappings:
+            - relationship: theme_id
+              expression: themes.theme_id
+        children:
+          - relationship: name
+            object_mapping:
+              concept: Text
+              expression: themes.theme_name
+          - relationship: status
+            object_mapping:
+              concept: Category
+              expression: themes.status
+      - object_mapping:
+          referent_mappings:
+            - relationship: theme_id
+              expression: theme_asset_classes.theme_id
+        children:
+          - relationship: affects_class
+            object_mapping:
+              concept: AssetClass
+              expression: theme_asset_classes.asset_class
+
+  - concept: ExchangeTradedProduct
+    object_mappings:
+      - referent_mappings:
+          - relationship: product_id
+            expression: etps.product_id
+    link_mappings:
+      - object_mapping:
+          referent_mappings:
+            - relationship: product_id
+              expression: etps.product_id
+        children:
+          - relationship: holds
+            object_mapping:
+              concept: DigitalAsset
+              referent_mappings:
+                - relationship: asset_id
+                  expression: etps.asset_id
+      - object_mapping:
+          referent_mappings:
+            - relationship: product_id
+              expression: etp_flows.product_id
+        children:
+          - object_mapping:
+              concept: Date
+              expression: etp_flows.date
+            children:
+              - relationship: net_flow_on
+                object_mapping:
+                  concept: UsdAmount
+                  expression: etp_flows.net_flow_usd
+              - relationship: assets_on
+                object_mapping:
+                  concept: UsdAmount
+                  expression: etp_flows.aum_usd
+
+  - concept: TreasuryCompany
+    object_mappings:
+      - referent_mappings:
+          - relationship: company_id
+            expression: treasury_companies.company_id
+    link_mappings:
+      - object_mapping:
+          referent_mappings:
+            - relationship: company_id
+              expression: treasury_companies.company_id
+        children:
+          - relationship: name
+            object_mapping:
+              concept: EntityName
+              expression: treasury_companies.company_name
+          - relationship: holds
+            object_mapping:
+              concept: DigitalAsset
+              referent_mappings:
+                - relationship: asset_id
+                  expression: treasury_companies.asset_id
+      - object_mapping:
+          referent_mappings:
+            - relationship: company_id
+              expression: treasury_daily.company_id
+        children:
+          - object_mapping:
+              concept: Date
+              expression: treasury_daily.date
+            children:
+              - relationship: holdings_on
+                object_mapping:
+                  concept: TokenQuantity
+                  expression: treasury_daily.holdings_tokens
+              - relationship: share_price_on
+                object_mapping:
+                  concept: UsdPrice
+                  expression: treasury_daily.share_price_usd
+              - relationship: debt_on
+                object_mapping:
+                  concept: UsdAmount
+                  expression: treasury_daily.debt_usd
+
+  - concept: TokenizedProduct
+    object_mappings:
+      - referent_mappings:
+          - relationship: product_id
+            expression: rwa_products.product_id
+    link_mappings:
+      - object_mapping:
+          referent_mappings:
+            - relationship: product_id
+              expression: rwa_products.product_id
+        children:
+          - relationship: name
+            object_mapping:
+              concept: Text
+              expression: rwa_products.product_name
+          - relationship: category
+            object_mapping:
+              concept: Category
+              expression: rwa_products.category
+      - object_mapping:
+          referent_mappings:
+            - relationship: product_id
+              expression: rwa_products.product_id WHERE ( rwa_products.issuer_entity_id IS NOT NULL )
+        children:
+          - relationship: issued_by
+            object_mapping:
+              concept: LegalEntity
+              referent_mappings:
+                - relationship: entity_id
+                  expression: rwa_products.issuer_entity_id WHERE ( rwa_products.issuer_entity_id IS NOT NULL
+                    )
+      - object_mapping:
+          referent_mappings:
+            - relationship: product_id
+              expression: rwa_products.product_id WHERE ( rwa_products.chain_id IS NOT NULL )
+        children:
+          - relationship: deployed_on
+            object_mapping:
+              concept: Blockchain
+              referent_mappings:
+                - relationship: chain_id
+                  expression: rwa_products.chain_id WHERE ( rwa_products.chain_id IS NOT NULL )
+      - object_mapping:
+          referent_mappings:
+            - relationship: product_id
+              expression: rwa_daily.product_id
+        children:
+          - object_mapping:
+              concept: Date
+              expression: rwa_daily.date
+            children:
+              - relationship: value_on
+                object_mapping:
+                  concept: UsdAmount
+                  expression: rwa_daily.market_cap_usd
+              - relationship: defi_share_on
+                object_mapping:
+                  concept: Share
+                  expression: rwa_daily.defi_share
+
+  - concept: TokenizationLaunch
+    object_mappings:
+      - referent_mappings:
+          - relationship: launch_id
+            expression: tokenization_launches.launch_id
+    link_mappings:
+      - object_mapping:
+          referent_mappings:
+            - relationship: launch_id
+              expression: tokenization_launches.launch_id
+        children:
+          - relationship: launched_by
+            object_mapping:
+              concept: LegalEntity
+              referent_mappings:
+                - relationship: entity_id
+                  expression: tokenization_launches.issuer_entity_id
+          - relationship: product_name
+            object_mapping:
+              concept: Text
+              expression: tokenization_launches.product
+          - relationship: category
+            object_mapping:
+              concept: Category
+              expression: tokenization_launches.category
+          - relationship: status
+            object_mapping:
+              concept: Category
+              expression: tokenization_launches.status
+          - relationship: announced_on
+            object_mapping:
+              concept: Date
+              expression: tokenization_launches.date
+          - relationship: record_keeping
+            object_mapping:
+              concept: Text
+              expression: tokenization_launches.record_keeping
+          - relationship: distribution
+            object_mapping:
+              concept: Text
+              expression: tokenization_launches.distribution
+      - object_mapping:
+          referent_mappings:
+            - relationship: launch_id
+              expression: launch_chains.launch_id
+        children:
+          - relationship: on_blockchain
+            object_mapping:
+              concept: Blockchain
+              referent_mappings:
+                - relationship: chain_id
+                  expression: launch_chains.chain_id

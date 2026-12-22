@@ -7,4 +7,16 @@ CREATE CONSTRAINT Protocol_key IF NOT EXISTS FOR (n:Protocol) REQUIRE (n.protoco
 CREATE CONSTRAINT Pool_key IF NOT EXISTS FOR (n:Pool) REQUIRE (n.pool_id) IS UNIQUE;
 CREATE CONSTRAINT TokenizedFund_key IF NOT EXISTS FOR (n:TokenizedFund) REQUIRE (n.fund_id) IS UNIQUE;
 CREATE CONSTRAINT SecurityIncident_key IF NOT EXISTS FOR (n:SecurityIncident) REQUIRE (n.incident_id) IS UNIQUE;
+CREATE CONSTRAINT Benchmark_key IF NOT EXISTS FOR (n:Benchmark) REQUIRE (n.benchmark_id) IS UNIQUE;
+CREATE CONSTRAINT VendorIdentifier_key IF NOT EXISTS FOR (n:VendorIdentifier) REQUIRE (n.vendor, n.code) IS UNIQUE;
+CREATE CONSTRAINT TokenUnlock_key IF NOT EXISTS FOR (n:TokenUnlock) REQUIRE (n.unlock_id) IS UNIQUE;
+CREATE CONSTRAINT SlashingEvent_key IF NOT EXISTS FOR (n:SlashingEvent) REQUIRE (n.slashing_id) IS UNIQUE;
+CREATE CONSTRAINT GovernanceProposal_key IF NOT EXISTS FOR (n:GovernanceProposal) REQUIRE (n.proposal_id) IS UNIQUE;
+CREATE CONSTRAINT RegulatoryEvent_key IF NOT EXISTS FOR (n:RegulatoryEvent) REQUIRE (n.event_id) IS UNIQUE;
+CREATE CONSTRAINT NewsItem_key IF NOT EXISTS FOR (n:NewsItem) REQUIRE (n.news_id) IS UNIQUE;
+CREATE CONSTRAINT Theme_key IF NOT EXISTS FOR (n:Theme) REQUIRE (n.theme_id) IS UNIQUE;
+CREATE CONSTRAINT ExchangeTradedProduct_key IF NOT EXISTS FOR (n:ExchangeTradedProduct) REQUIRE (n.product_id) IS UNIQUE;
+CREATE CONSTRAINT TreasuryCompany_key IF NOT EXISTS FOR (n:TreasuryCompany) REQUIRE (n.company_id) IS UNIQUE;
+CREATE CONSTRAINT TokenizedProduct_key IF NOT EXISTS FOR (n:TokenizedProduct) REQUIRE (n.product_id) IS UNIQUE;
+CREATE CONSTRAINT TokenizationLaunch_key IF NOT EXISTS FOR (n:TokenizationLaunch) REQUIRE (n.launch_id) IS UNIQUE;
 CREATE INDEX DigitalAsset_symbol IF NOT EXISTS FOR (n:DigitalAsset) ON (n.symbol);

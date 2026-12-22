@@ -662,9 +662,111 @@ def write(folder):
     tables["activity_adjusted"] = activity_adjusted(tables["asset_activity"], chain_daily)
     tables["tokenization_launches"] = launches()
     tables["staking_daily"], tables["slashing_events"] = staking(daily)
+    semantic_core(tables)
     for name, df in tables.items():
         df.to_parquet(folder / f"{name}.parquet", index=False)
     return folder, {k: len(v) for k, v in tables.items()}
+
+
+def semantic_core(t):
+    """Names and adds tables so the data follows digital_assets.semantic_model.yaml, and the semantic layer runs on it."""
+    r = np.random.default_rng(99)  # separate stream, so the stories planted above do not move
+    tax = t["taxonomy"]
+    ch = t.pop("chains").rename(columns={"settles_on": "settles_on_chain_id", "native_asset_id": "fee_asset_id"})
+    ch.insert(3, "consensus", np.where(ch.layer == "L2", "ROLLUP", np.where(ch.chain_id == "birch", "PROOF_OF_WORK", "PROOF_OF_STAKE")))
+    t["blockchains"] = ch[["chain_id", "chain_name", "layer", "consensus", "settles_on_chain_id", "fee_asset_id"]]
+    fu = t.pop("funds")
+    fu["ledger_role"] = fu.fund_id.map({"f-a": "PRIMARY", "f-b": "INTEGRATED", "f-c": "SECONDARY", "f-d": "PRIMARY", "f-e": "UNDISCLOSED", "f-f": "INTEGRATED"})
+    fu["minimum_investment_usd"] = fu.regime.map({"REGISTERED_40_ACT": 1.0, "PRIVATE_3C7": 5e6, "PRIVATE_3C1": 1e5, "NON_US": 1e4})
+    fu["administrator_entity_id"] = None
+    t["tokenized_funds"] = fu[["fund_id", "fund_name", "regime", "eligible_investor", "ledger_role", "minimum_investment_usd", "manager_entity_id",
+                               "transfer_agent_entity_id", "administrator_entity_id", "custodian_entity_id", "token_asset_id"]]
+    t["security_incidents"] = t.pop("incidents")
+    pdl = t["protocol_daily"].rename(columns={"fees_usd": "total_revenue_usd", "revenue_usd": "protocol_revenue_usd"})
+    pdl["supply_side_revenue_usd"] = pdl.total_revenue_usd - pdl.protocol_revenue_usd
+    t["protocol_daily"] = pdl
+    pr = t["protocols"]
+    pr["protocol_type"] = pr.sector.map({"DEX": "EXCHANGE", "Lending": "LENDING", "Yield": "YIELD", "Bridge": "BRIDGE", "Derivatives": "DERIVATIVES",
+                                         "Liquid staking": "LIQUID_STAKING", "Oracle": "ORACLE"}).fillna("GENERIC")
+    pr["permission_type"] = np.where(pr.protocol_id == "tokenhub", "PERMISSIONED", "PERMISSIONLESS")
+    le = t["legal_entities"]
+    le["lei"] = None
+    le["jurisdiction"] = ["US", "CH", "LU", "GB", "US", "US", "IE", "US", "GB", "LU", "US", "US"][: len(le)]
+    t["asset_daily"]["max_supply"] = np.nan
+    fd = t["fund_daily"]
+    fd["tokenized_aum_usd"] = fd.aum_usd * fd.fund_id.map({"f-a": 0.6, "f-b": 1.0, "f-c": 1.0, "f-d": 0.4, "f-e": 1.0, "f-f": 0.8})
+    policy = {"NATIVE_COIN": "INFLATIONARY", "STABLECOIN": "ELASTIC", "TOKENIZED_FUND": "ELASTIC", "GOVERNANCE": "FIXED", "UTILITY": "FIXED",
+              "OTHER": "FIXED", "WRAPPED": "ELASTIC", "LIQUID_STAKING": "ELASTIC"}
+    t["assets"] = tax.assign(dti_code=None, supply_policy=tax.asset_class.map(policy), primary_chain_id=tax.primary_chain)[
+        ["asset_id", "symbol", "asset_name", "dti_code", "asset_class", "supply_policy", "issuer_entity_id", "peg_currency", "peg_mechanism", "fund_id",
+         "sector", "primary_chain_id"]]
+    rel = tax.dropna(subset=["underlying"])
+    t["asset_relations"] = pd.DataFrame(dict(from_asset_id=rel.asset_id, relation_type=np.where(rel.asset_class == "WRAPPED", "WRAPS", "STAKING_RECEIPT_FOR"),
+                                             to_asset_id=rel.underlying))
+    fund_chains = t["fund_chains"]
+    deps = []
+    for a in tax.itertuples():
+        chains = fund_chains[fund_chains.fund_id == a.fund_id].chain_id.tolist() if a.asset_class == "TOKENIZED_FUND" else [a.primary_chain]
+        for c in chains:
+            deps.append(dict(chain_id=c, contract_address="0x" + format(abs(hash((a.asset_id, c))) % 16 ** 12, "012x"), asset_id=a.asset_id,
+                             token_standard="SPL" if c == "dune" else "ERC-20"))
+    dep = pd.DataFrame(deps)
+    t["token_deployments"] = dep
+    last = t["asset_daily"].merge(dep, on="asset_id")
+    share = fund_chains.assign(asset_id="tok-" + fund_chains.fund_id)[["asset_id", "chain_id", "share_of_aum"]]
+    last = last.merge(share, on=["asset_id", "chain_id"], how="left").fillna({"share_of_aum": 1.0})
+    last = last[last.date >= last.date.max() - pd.Timedelta(days=89)]  # 90 days is enough for the per-chain view
+    t["deployment_daily"] = pd.DataFrame(dict(chain_id=last.chain_id, contract_address=last.contract_address, date=last.date,
+                                              supply=last.circulating_supply * last.share_of_aum, supply_usd=last.market_cap_usd * last.share_of_aum,
+                                              holder_accounts=(last.market_cap_usd * last.share_of_aum / 5e3).round()))
+    pdep = pr[["protocol_id", "primary_chain"]].rename(columns={"primary_chain": "chain_id"})
+    extra = pd.DataFrame(dict(protocol_id=["lakeswap", "riverlend", "bridgeway", "bridgeway"], chain_id=["cedar", "elm", "dune", "cedar"]))
+    t["protocol_deployments"] = pd.concat([pdep, extra], ignore_index=True)
+    kind = {"EXCHANGE": "LIQUIDITY", "LENDING": "LENDING", "YIELD": "VAULT"}
+    pools = pr[pr.protocol_type.isin(kind)].assign(pool_id=lambda x: "pool-" + x.protocol_id, pool_name=lambda x: x.protocol_name + " main pool",
+                                                    pool_type=lambda x: x.protocol_type.map(kind), chain_id=lambda x: x.primary_chain)
+    t["pools"] = pools[["pool_id", "pool_name", "pool_type", "protocol_id", "chain_id"]]
+    hold = t["protocol_holdings"]
+    top = hold[hold.date == hold.date.max()].sort_values("holdings_usd", ascending=False).groupby("protocol_id").head(2)
+    t["pool_assets"] = top[top.protocol_id.isin(pools.protocol_id)].assign(pool_id=lambda x: "pool-" + x.protocol_id)[["pool_id", "asset_id"]].drop_duplicates()
+    pdd = pdl[pdl.protocol_id.isin(pools.protocol_id)]
+    t["pool_daily"] = pd.DataFrame(dict(pool_id="pool-" + pdd.protocol_id, date=pdd.date, tvl_usd=pdd.tvl_usd * 0.6,
+                                        volume_usd=pdd.volume_usd * 0.7, supply_side_revenue_usd=pdd.supply_side_revenue_usd * 0.6))
+    v = []
+    for col in ["vendor_alpha_id", "vendor_bravo_id", "vendor_charlie_id", "vendor_delta_id"]:
+        x = tax.dropna(subset=[col])
+        v.append(pd.DataFrame(dict(vendor=col.replace("_id", ""), vendor_asset_id=x[col], asset_id=x.asset_id)))
+    ident = pd.concat(v, ignore_index=True).assign(valid_from=pd.Timestamp("2025-01-01"), valid_to=pd.NaT, status="CONFIRMED", checked_by="research team")
+    t["asset_identifiers"] = ident
+    t["chain_identifiers"] = pd.concat([pd.DataFrame(dict(vendor=vn, vendor_chain_id=[f(c) for c in ch.chain_id], chain_id=ch.chain_id))
+                                        for vn, f in [("vendor_alpha", lambda c: c.upper()), ("vendor_bravo", lambda c: c + "-mainnet"),
+                                                      ("vendor_charlie", lambda c: str(1000 + 7 * sorted(ch.chain_id).index(c))), ("vendor_delta", str)]],
+                                       ignore_index=True).assign(valid_from=pd.Timestamp("2025-01-01"), valid_to=pd.NaT, status="CONFIRMED", checked_by="research team")
+    t["deployment_identifiers"] = dep.assign(vendor="vendor_charlie", vendor_deployment_id=dep.chain_id + ":" + dep.contract_address,
+                                             valid_from=pd.Timestamp("2025-01-01"), valid_to=pd.NaT, status="CONFIRMED", checked_by="research team")[
+        ["vendor", "vendor_deployment_id", "chain_id", "contract_address", "valid_from", "valid_to", "status", "checked_by"]]
+    # Issuers named in tokenization data become legal entities, so products and launches link to them
+    names = sorted(set(t["rwa_products"].issuer) | set(t["tokenization_launches"].issuer) - set(le.entity_name) - {"see funds table"})
+    new = pd.DataFrame(dict(entity_id=[f"e-x{i:02d}" for i in range(len(names))], entity_name=names, role="Tokenized asset issuer", lei=None, jurisdiction="US"))
+    le = pd.concat([le, new[~new.entity_name.isin(le.entity_name)]], ignore_index=True)
+    t["legal_entities"] = le
+    by_name = le.set_index("entity_name").entity_id
+    t["rwa_products"]["issuer_entity_id"] = t["rwa_products"].issuer.map(by_name)
+    t["tokenization_launches"]["issuer_entity_id"] = t["tokenization_launches"].issuer.map(by_name)
+    lc = t["tokenization_launches"][["launch_id", "chains"]].assign(chain_id=lambda x: x.chains.str.split(",")).explode("chain_id")
+    t["launch_chains"] = lc[["launch_id", "chain_id"]].reset_index(drop=True)
+    na = t["news"][["news_id", "asset_ids"]].assign(asset_id=lambda x: x.asset_ids.fillna("").str.split(",")).explode("asset_id")
+    t["news_assets"] = na[na.asset_id.astype(bool)][["news_id", "asset_id"]].reset_index(drop=True)
+    t["etps"] = t["etp_flows"][["product_id", "asset_id"]].drop_duplicates().assign(product_name=lambda x: "Sample " + x.asset_id.str.upper() + " exchange-traded product")
+    t["token_unlocks"].insert(0, "unlock_id", [f"u-{i:04d}" for i in range(len(t["token_unlocks"]))])
+    t["slashing_events"].insert(0, "slashing_id", [f"s-{i:03d}" for i in range(len(t["slashing_events"]))])
+    import yaml
+    themes = yaml.safe_load((Path(__file__).resolve().parent.parent / "skills" / "themes.yaml").read_text())["themes"]
+    t["themes"] = pd.DataFrame([dict(theme_id=x["id"], theme_name=x["name"], why=x["why"], status=x.get("status"), keywords=", ".join(x["keywords"])) for x in themes])
+    t["theme_asset_classes"] = pd.DataFrame([dict(theme_id=x["id"], asset_class=c) for x in themes for c in x.get("asset_classes", [])])
+    t["source_priority"] = pd.DataFrame([("asset_daily", "price_usd", "vendor_alpha", 1), ("asset_daily", "price_usd", "vendor_delta", 2),
+                                         ("protocol_daily", "tvl_usd", "vendor_bravo", 1), ("protocol_daily", "tvl_usd", "vendor_charlie", 2),
+                                         ("fund_daily", "aum_usd", "vendor_delta", 1)], columns=["table_name", "field_name", "vendor", "priority"])
 
 
 if __name__ == "__main__":

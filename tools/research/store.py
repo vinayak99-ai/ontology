@@ -5,8 +5,8 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-TABLES = ["taxonomy", "asset_daily", "asset_activity", "benchmarks", "benchmark_daily", "chains", "chain_daily", "protocols",
-          "protocol_daily", "protocol_holdings", "funds", "fund_daily", "fund_chains", "fund_settlement", "legal_entities", "incidents", "news", "depin_daily", "token_unlocks",
+TABLES = ["taxonomy", "asset_daily", "asset_activity", "benchmarks", "benchmark_daily", "blockchains", "chain_daily", "protocols",
+          "protocol_daily", "protocol_holdings", "tokenized_funds", "fund_daily", "fund_chains", "fund_settlement", "legal_entities", "security_incidents", "news", "depin_daily", "token_unlocks",
           "asset_profiles", "holder_concentration", "governance_proposals", "regulatory_events", "derivatives_daily", "etp_flows",
           "token_buybacks", "treasury_companies", "treasury_daily", "rwa_products", "rwa_daily", "rwa_perps_daily", "activity_adjusted", "tokenization_launches",
           "staking_daily", "slashing_events"]

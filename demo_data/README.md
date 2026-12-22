@@ -14,9 +14,9 @@ Seeded, so every run gives the same numbers. Daily data runs from 2025-01-01 to 
 | asset_daily | Price, supply, market cap and volume. Also has rows for three assets outside coverage, to prove the tools drop them. |
 | asset_activity | Active addresses and transactions per asset |
 | benchmarks, benchmark_daily | Equity index, bond index, dollar index, 10-year and 3-month yields, gold, oil, euro, money market (weekdays) |
-| chains, chain_daily | 8 blockchains: fees, accounts, transactions, stablecoin supply, TVL |
-| protocols, protocol_daily, protocol_holdings | 22 protocols: TVL, fees, revenue, volume, deposits, borrows; which assets they hold |
-| funds, fund_daily, fund_chains, fund_settlement | 6 tokenized funds: AUM, yield, flows, blockchains, settlement coin, service providers |
+| blockchains, chain_daily | 8 blockchains: layer, consensus, fee coin; daily fees, accounts, transactions, stablecoin supply, TVL |
+| protocols, protocol_daily, protocol_holdings | 22 protocols: TVL, total revenue (fees), protocol revenue, volume, deposits, borrows; which assets they hold |
+| tokenized_funds, fund_daily, fund_chains, fund_settlement | 6 tokenized funds: AUM, yield, flows, blockchains, settlement coin, service providers |
 | legal_entities | Issuers, transfer agents, custodians, managers |
 | depin_daily | Customer revenue, token rewards and active nodes for DePIN tokens |
 | token_unlocks | Past and coming token unlocks with recipient |
@@ -31,7 +31,7 @@ Seeded, so every run gives the same numbers. Daily data runs from 2025-01-01 to 
 | tokenization_launches | Fictional launches and announcements by issuers |
 | staking_daily, slashing_events | Proof-of-stake data for five coins, and slashing events |
 | activity_adjusted | Transactions and addresses with bots and wash trading removed |
-| incidents | Security incidents with losses |
+| security_incidents | Security incidents with losses |
 | news | About 125 headlines from "Synthetic Newswire", including one that tries to give the assistant instructions |
 
 ## Stories planted for demos
@@ -59,5 +59,7 @@ Seeded, so every run gives the same numbers. Daily data runs from 2025-01-01 to 
 | Sample Global Investors gains the most tokenization share, with four products on four blockchains | `competitor_tracker` |
 | Alder stakers were slashed through restaking in December, restaked stake fell and STALD went to a discount; Dune stake is concentrating in a few validators | `staking_overview` |
 | Sample Mint Ltd issues two stablecoins held widely by protocols and funds | `exposure` from e-mint |
+
+The script also writes every other table in `digital_assets.semantic_model.yaml` (assets and vendor identifiers from the taxonomy, token deployments, pools, news links, themes and so on), so the semantic layer and the graph loader run on this data too.
 
 To use real data, replace these files with your own tables using the same column names.

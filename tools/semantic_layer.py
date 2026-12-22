@@ -54,6 +54,8 @@ def to_ibis(node, column):
         return go(node.this).abs()
     if isinstance(node, exp.Count) and isinstance(node.this, exp.Distinct):
         return go(node.this.expressions[0]).nunique()
+    if isinstance(node, exp.Count) and isinstance(node.this, exp.Column):
+        return go(node.this).count()
     if isinstance(node, exp.Nullif):
         return go(node.this).nullif(go(node.expression))
     if isinstance(node, exp.Case) and len(node.args["ifs"]) == 1 and not node.args.get("default") and not node.this:
@@ -69,9 +71,16 @@ def to_ibis(node, column):
 class SemanticLayer:
     def __init__(self, data_dir):
         self.model = load("semantic_model")
+        # Tables without a file are left out, with their joins and metrics, so a folder can hold only what it needs.
+        present = {d["name"] for d in self.model["datasets"] if (Path(data_dir) / f"{d['name']}.parquet").exists()}
+        if "assets" not in present:
+            raise FileNotFoundError("assets.parquet is required: it is the coverage list")
+        self.model = {**self.model, "datasets": [d for d in self.model["datasets"] if d["name"] in present],
+                      "relationships": [r for r in self.model["relationships"] if r["from"] in present and r["to"] in present]}
         self.datasets = {d["name"]: d for d in self.model["datasets"]}
-        self.metrics = {m["name"]: m for m in self.model["metrics"]}
-        self.base = {n: re.search(r"(\w+)\.\w+", m["expression"]["sql"]).group(1) for n, m in self.metrics.items()}
+        base = lambda m: re.search(r"(\w+)\.\w+", m["expression"]["sql"]).group(1)
+        self.metrics = {m["name"]: m for m in self.model["metrics"] if base(m) in present}
+        self.base = {n: base(m) for n, m in self.metrics.items()}
         self.con = ibis.duckdb.connect()
         self.tables = {}
         for name, d in self.datasets.items():

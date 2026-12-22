@@ -15,7 +15,7 @@ def value_capture(ws, asset_ids: list[str] | None = None, start: str | None = No
     start, end = ws.period("protocol_daily", start, end, 90)
     days = (end - start).days + 1
     pd_ = ws.t["protocol_daily"]
-    pd_ = pd_[pd_.date.between(start, end)].groupby("protocol_id")[["fees_usd", "revenue_usd"]].sum()
+    pd_ = pd_[pd_.date.between(start, end)].groupby("protocol_id")[["total_revenue_usd", "protocol_revenue_usd"]].sum()
     bb = ws.t["token_buybacks"]
     bb = bb[bb.date.between(start, end)].groupby("asset_id")[["buyback_usd", "tokens_bought", "tokens_burned"]].sum()
     px = ws.t["asset_daily"]
@@ -24,7 +24,7 @@ def value_capture(ws, asset_ids: list[str] | None = None, start: str | None = No
     rows = []
     for a in ids:
         pid = tax.loc[a, "protocol_id"]
-        fees, rev = pd_.loc[pid, "fees_usd"], pd_.loc[pid, "revenue_usd"]
+        fees, rev = pd_.loc[pid, "total_revenue_usd"], pd_.loc[pid, "protocol_revenue_usd"]
         buy = bb.loc[a] if a in bb.index else pd.Series(dict(buyback_usd=0.0, tokens_bought=0.0, tokens_burned=0.0))
         unl_past = u[(u.asset_id == a) & u.unlock_date.between(start, end)].tokens.sum()
         unl_next = u[(u.asset_id == a) & (u.unlock_date > end) & (u.unlock_date <= end + pd.Timedelta(days=90))].tokens.sum()
@@ -100,7 +100,7 @@ def activity_quality(ws, entity_type: str = "asset", ids: list[str] | None = Non
     a = ws.t["activity_adjusted"]
     a = a[a.entity_type == entity_type]
     if ids:
-        ws.require_assets(ids) if entity_type == "asset" else ws.require(ids, ws.t["chains"].chain_id, "chain_id")
+        ws.require_assets(ids) if entity_type == "asset" else ws.require(ids, ws.t["blockchains"].chain_id, "chain_id")
         a = a[a.entity_id.isin(ids)]
     start, end = ws.period("activity_adjusted", start, end, 30)
     a = a[a.date.between(start, end)]

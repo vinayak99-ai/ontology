@@ -91,7 +91,7 @@ def test_load_matches_the_data_and_can_be_repeated(run, tmp_path):
     expected = sum(map(len, nodes.values())), sum(map(len, links.values()))
     for _ in range(2):
         assert load_neo4j.write(run, g, nodes, links) == {}
-        assert counts(run) == expected == (32, 48)
+        assert counts(run) == expected == (38, 65)  # includes vendor identifiers and each asset's main blockchain
     labels = run("MATCH (a:DigitalAsset {asset_id: 'usdx'}) RETURN labels(a) AS l")[0]["l"]
     assert set(labels) == {"DigitalAsset", "Stablecoin", "FiatBackedStablecoin"}
     assert run("MATCH (a:DigitalAsset {symbol: 'USDX'}) RETURN count(a) AS n")[0]["n"] == 2
@@ -105,7 +105,7 @@ def test_reload_follows_changes(run, tmp_path):
     columns, rows = t["tokenized_funds"]
     t["tokenized_funds"] = (columns, [r[:7] + ("e-bank",) + r[8:] if r[0] == "f-gov" else r for r in rows])  # new transfer agent
     columns, rows = t["assets"]
-    t["assets"] = (columns, [r[:4] + ("UTILITY", r[5], None, None, None, None) if r[0] == "usdx-old" else r for r in rows])  # reclassified
+    t["assets"] = (columns, [r[:4] + ("UTILITY", r[5], None, None, None, None) + r[10:] if r[0] == "usdx-old" else r for r in rows])  # reclassified
     without(t, "security_incidents", lambda r: r[0] == "i-2")  # removed
     g, nodes, links = collect(tmp_path / "after", t)
     assert load_neo4j.write(run, g, nodes, links) == {"SecurityIncident": 1}

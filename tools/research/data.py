@@ -7,7 +7,7 @@ DEFINITIONS = {
     "prices": "Daily close in US dollars. market_cap_usd = price_usd x circulating_supply.",
     "benchmarks": "Daily close on weekdays. Yields are in percent; other series are levels.",
     "chains": "Daily blockchain totals. tvl_usd is the sum of protocols whose main blockchain this is.",
-    "protocols": "Daily protocol totals. fees_usd is paid by users; revenue_usd is the part the protocol keeps.",
+    "protocols": "Daily protocol totals. total_revenue_usd is the fees users pay; protocol_revenue_usd is the part the protocol keeps; supply_side_revenue_usd goes to liquidity providers and lenders.",
     "activity": "Daily unique addresses and transactions using the asset. Addresses are not people.",
     "funds": "Daily tokenized fund values. net_yield_7d is a 7-day annualised yield as a fraction.",
 }
@@ -62,7 +62,7 @@ def get_benchmarks(ws, benchmark_ids: list[str] | None = None, start: str | None
 
 def get_chain_metrics(ws, chain_ids: list[str] | None = None, start: str | None = None, end: str | None = None) -> dict:
     """Daily fees, active accounts, transactions, stablecoin supply and TVL by blockchain."""
-    ids = ws.require(chain_ids, ws.t["chains"].chain_id, "chain_id") if chain_ids else list(ws.t["chains"].chain_id)
+    ids = ws.require(chain_ids, ws.t["blockchains"].chain_id, "chain_id") if chain_ids else list(ws.t["blockchains"].chain_id)
     start, end = ws.period("chain_daily", start, end)
     d = ws.t["chain_daily"]
     d = d[d.chain_id.isin(ids) & d.date.between(start, end)].sort_values(["chain_id", "date"])
@@ -96,7 +96,7 @@ def get_asset_activity(ws, asset_ids: list[str], start: str | None = None, end: 
 
 def get_fund_data(ws, fund_ids: list[str] | None = None, start: str | None = None, end: str | None = None) -> dict:
     """Daily AUM, NAV, yield and flows for tokenized funds, with their regime and service providers."""
-    meta = ws.t["funds"]
+    meta = ws.t["tokenized_funds"]
     ids = ws.require(fund_ids, meta.fund_id, "fund_id") if fund_ids else list(meta.fund_id)
     start, end = ws.period("fund_daily", start, end)
     names = ws.t["legal_entities"].set_index("entity_id").entity_name

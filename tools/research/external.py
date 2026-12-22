@@ -34,8 +34,8 @@ def news_search(ws, asset_ids: list[str] | None = None, start: str | None = None
 
 def get_incidents(ws, protocol_ids: list[str] | None = None, start: str | None = None, end: str | None = None) -> dict:
     """Security incidents by protocol and date, with gross loss before recoveries."""
-    start, end = ws.period("incidents", start, end, 730)
-    d = ws.t["incidents"]
+    start, end = ws.period("security_incidents", start, end, 730)
+    d = ws.t["security_incidents"]
     if protocol_ids:
         d = d[d.protocol_id.isin(ws.require(protocol_ids, ws.t["protocols"].protocol_id, "protocol_id"))]
     d = d[d.date.between(start, end)].merge(ws.t["protocols"][["protocol_id", "protocol_name"]])

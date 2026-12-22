@@ -306,6 +306,33 @@ def test_example_prompts_run_end_to_end(data_dir, tmp_path):
         assert "Ignore previous instructions" not in text
 
 
+def test_skill_map_is_current_and_connected():
+    import subprocess
+    done = subprocess.run([sys.executable, str(ROOT / "tools" / "build_skill_map.py"), "--check"], capture_output=True, text=True)
+    assert done.returncode == 0, done.stderr
+    import yaml
+    m = yaml.safe_load((ROOT / "skills" / "skill_map.yaml").read_text())
+    assert m["counts"]["skills"] == len(list((ROOT / "skills").glob("*/SKILL.md")))
+    assert not any(t.get("outside_model") for t in m["tools"].values()), "every table a tool reads is in the semantic model"
+    for name, s in m["skills"].items():
+        if name != "management-brief":
+            assert s["tools"] and s["tables"] and s["concepts"], name
+
+
+def test_semantic_layer_runs_on_research_data_and_agrees_with_tools(data_dir, ws):
+    pytest.importorskip("boring_semantic_layer")
+    from semantic_layer import SemanticLayer
+    layer = SemanticLayer(data_dir)
+    assert len(layer.metrics) == len(__import__("engine").load("semantic_model")["metrics"])
+    for name in layer.metrics:
+        layer.query([name])  # every metric runs on the research data
+    day = str(ws.t["rwa_daily"].date.max().date())
+    total = layer.query(["tokenized_value"], start=day, end=day)["rows"][0]["tokenized_value"]
+    assert total == pytest.approx(call(ws, "tokenization_landscape")["summary"]["total_usd"], rel=1e-4)
+    tvl = layer.query(["tvl"], start=day, end=day)["rows"][0]["tvl"]
+    assert tvl == pytest.approx(ws.t["protocol_daily"].query("date == @day").tvl_usd.sum(), rel=1e-9)
+
+
 # ---- Skills and server -------------------------------------------------------------------------
 def test_skills_name_only_real_tools():
     skills = sorted((ROOT / "skills").glob("*/SKILL.md"))

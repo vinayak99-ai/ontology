@@ -29,6 +29,22 @@ def filled(e):
     return e.populate()
 
 
+@pytest.fixture(scope="session")
+def demo(tmp_path_factory):
+    """The fictional research data from demo_data/generate.py, which fills the research tables the small sample leaves out."""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("generate", ROOT / "demo_data" / "generate.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    folder, _ = mod.write(tmp_path_factory.mktemp("demo"))
+    return Engine(folder)
+
+
+@pytest.fixture(scope="session")
+def demo_filled(demo):
+    return demo.populate()
+
+
 @pytest.mark.skipif(not os.environ.get("OSSIE_DIR"), reason="set OSSIE_DIR to run the official validators")
 @pytest.mark.parametrize("kind,schema", [("ontology", "ontology/ontology.json"), ("semantic_model", "core-spec/ossie-schema.json"), ("mapping", "ontology/mapping.json")])
 def test_official_validator(kind, schema):
@@ -38,12 +54,38 @@ def test_official_validator(kind, schema):
 
 
 # ---- The three files agree with each other ---------------------------------
-def test_every_relationship_is_mapped_or_derived(e, filled):
+def test_every_relationship_is_mapped_or_derived(e, filled, demo_filled):
     for c in e.ontology["concepts"]:
         for r in c.get("relationships", []):
             key = f"{c['name']}.{r['name']}"
             identifies = r["name"] in c.get("identify_by", [])
-            assert key in filled[1] or identifies or "derived_by" in r, key
+            assert key in filled[1] or key in demo_filled[1] or identifies or "derived_by" in r, key
+
+
+def test_demo_data_fills_every_table(demo):
+    assert {d["name"] for d in demo.model["datasets"]} == set(demo.datasets), "the demo data has a file for every table"
+
+
+# ---- The same data rules hold on the research data ----------------------------
+def test_research_data_keys_and_joins(demo):
+    for name, d in demo.datasets.items():
+        key = ", ".join(d["primary_key"])
+        assert not demo.rows(f"SELECT {key} FROM {name} GROUP BY ALL HAVING COUNT(*) > 1"), name
+        assert not demo.rows(f"SELECT 1 FROM {name} WHERE " + " OR ".join(f"{k} IS NULL" for k in d["primary_key"])), name
+    for r in demo.model["relationships"]:
+        if r["to"] == "assets":
+            continue  # rows about assets outside coverage are there on purpose; the semantic layer hides them
+        on = " AND ".join(f"a.{x} = b.{y}" for x, y in zip(r["from_columns"], r["to_columns"]))
+        present = " AND ".join(f"a.{x} IS NOT NULL" for x in r["from_columns"])
+        assert not demo.rows(f"SELECT 1 FROM {r['from']} a WHERE {present} AND NOT EXISTS (SELECT 1 FROM {r['to']} b WHERE {on})"), r["name"]
+
+
+def test_research_data_follows_the_ontology(demo, demo_filled):
+    for c in demo.ontology["concepts"]:
+        for r in c.get("relationships", []):
+            links = demo_filled[1].get(f"{c['name']}.{r['name']}", set())
+            if "multiplicity" in r:
+                assert all(n == 1 for n in Counter(l[:-1] for l in links).values()), (c["name"], r["name"])
 
 
 # ---- Data quality: also useful on your own data ------------------------------

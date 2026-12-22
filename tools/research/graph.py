@@ -6,13 +6,13 @@ from .store import ToolError
 
 def exposure(ws, start_id: str, as_of: str | None = None) -> dict:
     """Follows links from an issuer (entity_id), asset (asset_id) or blockchain (chain_id) to stablecoins, protocols and tokenized funds, with the money involved on as_of."""
-    tax, entities, chains = ws.taxonomy, ws.t["legal_entities"], ws.t["chains"]
+    tax, entities, chains = ws.taxonomy, ws.t["legal_entities"], ws.t["blockchains"]
     _, day = ws.period("protocol_holdings", None, as_of)
     hold = ws.t["protocol_holdings"]
     hold = hold[hold.date == hold[hold.date <= day].date.max()]
     px = ws.t["asset_daily"]
     px = px[px.date == day].set_index("asset_id")
-    funds, fund_daily = ws.t["funds"], ws.t["fund_daily"]
+    funds, fund_daily = ws.t["tokenized_funds"], ws.t["fund_daily"]
     aum = fund_daily[fund_daily.date == day].set_index("fund_id").aum_usd
     edges = []
     if start_id in set(entities.entity_id):
@@ -47,7 +47,7 @@ def exposure(ws, start_id: str, as_of: str | None = None) -> dict:
 
 def shared_providers(ws, role: str = "transfer_agent", as_of: str | None = None) -> dict:
     """Groups tokenized funds that share a transfer_agent, custodian or blockchain, with their combined AUM."""
-    funds = ws.t["funds"]
+    funds = ws.t["tokenized_funds"]
     _, day = ws.period("fund_daily", None, as_of)
     aum = ws.t["fund_daily"]
     aum = aum[aum.date == day].set_index("fund_id").aum_usd

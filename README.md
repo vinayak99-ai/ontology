@@ -27,7 +27,7 @@ flowchart LR
 | Vendor ID mapping | Which of our assets does a vendor's ID mean? | Your `*_identifiers.parquet`, kept outside this repo |
 | Concept mapping | Which column fills each concept? | `digital_assets.mapping.yaml` |
 
-The ontology has 28 entity types and 36 value types. The semantic model has 20 tables, 26 joins and 30 metrics.
+The ontology has 40 entity types and 55 value types. The semantic model has 51 tables, 58 joins and 57 metrics.
 
 ## Quick start
 
@@ -140,6 +140,19 @@ boring-semantic-layer builds and runs the queries. Our YAML stays the only place
 
 Do not let the agent see `evals/`, which holds the answers. Add questions about your own data, with answers you have checked.
 
+## How the pieces connect
+
+One set of names runs through everything:
+
+- **Ontology** (`digital_assets.ontology.yaml`): what things are and how they relate. 40 entity types, from assets, blockchains, protocols and tokenized funds to the research areas the skills use: benchmarks, vendor identifiers, token unlocks, slashing events, governance proposals, regulatory events, news, themes, exchange-traded products, treasury companies, tokenized products and tokenization launches. Legal entities carry the roles they play, such as transfer agent, custodian, issuer or data vendor.
+- **Semantic model** (`digital_assets.semantic_model.yaml`): 51 tables, their joins and 57 metrics, including research metrics such as staked share, real staking yield, validator concentration, open interest, ETP flows, tokenized value, buyback spend and organic activity share.
+- **Mapping** (`digital_assets.mapping.yaml`): which table and column fills each ontology relationship.
+- **Data**: `demo_data/generate.py` writes a file for every table in the semantic model, so the semantic layer, the graph loader and the research tools all run on the same fictional data. The taxonomy file is the source of the `assets` table and of the vendor identifiers.
+- **Tools** (`tools/research/`) read those tables. **Skills** (`skills/`) call the tools.
+- **Skill map** (`skills/skill_map.yaml`, generated): for each skill, its tools, the tables they read, the metrics on those tables and the ontology concepts filled from them. A test fails if a tool reads a table that is not in the semantic model.
+
+The semantic layer and the engine skip tables that have no file, so a folder can hold only the tables a job needs; `assets` is always required because it is the coverage list.
+
 ## Research tools and skills
 
 A second MCP server, `tools/research_server.py`, gives the LLM workflow the tools behind complex research questions, plus written skills that say which tools to use and in what order. Try it on fictional data first:
@@ -233,7 +246,7 @@ The `npm` step needs Node.js and adds Neo4j's own validator and parser. Without 
 
 - Tested on fictional data only, not on market data.
 - The example runs follow the skills in a script. They show what the workflow should do; they are not an LLM choosing tools.
-- The research tools read Parquet directly. Moving them onto the semantic layer, so metric definitions live in one place, is the next step.
+- The research tools read the same tables as the semantic layer but do their own calculations. Moving the calculations onto semantic metrics, so each definition lives in one place, is the next step.
 - Coverage is enforced for this server's data. For other tools, such as web search, the agent is only told to call `resolve_asset` first. Build the same check into those tools to enforce it.
 - Vendor loading covers assets and tokens. Protocols, pools and funds have no vendor ID mapping yet.
 - Vendor values must already use our units and column names.

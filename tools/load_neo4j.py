@@ -34,7 +34,7 @@ def collect(data_dir):
     nodes, links = {}, {}
     for c in g.entities:
         name, keys = c["name"], g.keys[c["name"]]
-        rows = {k: {"key": dict(zip(keys, as_tuple(k))), "properties": {}, "labels": []} for k in objects[name]}
+        rows = {k: {"key": dict(zip(keys, as_tuple(k))), "properties": {}, "labels": []} for k in objects.get(name, ())}
         for p in g.properties[name]:
             if p in keys:
                 continue
@@ -48,10 +48,10 @@ def collect(data_dir):
     for (source, name), (kind, target) in g.links.items():
         if name in g.concepts[source]["identify_by"]:
             at = g.concepts[source]["identify_by"].index(name)
-            pairs = {(k, as_tuple(k)[at]) for k in objects[source]}
+            pairs = {(k, as_tuple(k)[at]) for k in objects.get(source, ())}
         else:
             pairs = mapped.get(f"{source}.{name}", set())
-        unknown = [p for p in pairs if p[0] not in objects[source] or p[1] not in objects[target]]
+        unknown = [p for p in pairs if p[0] not in objects.get(source, ()) or p[1] not in objects.get(target, ())]
         if unknown:
             raise ValueError(f"{source}.{name} points to something that is not in the data: {sorted(unknown)[:3]}")
         links.setdefault((source, kind, target), []).extend(

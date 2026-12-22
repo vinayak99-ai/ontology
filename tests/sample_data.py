@@ -21,11 +21,11 @@ TABLES = {
         ("birch", "Birch", "L1", "PROOF_OF_WORK", None, "bir"),
         ("cedar", "Cedar", "L2", "ROLLUP", "alder", "ald"),
     ]),
-    "legal_entities": ("entity_id VARCHAR, entity_name VARCHAR, lei VARCHAR, jurisdiction VARCHAR", [
-        ("e-mint", "Sample Mint Ltd", None, "IE"),
-        ("e-manager", "Sample Fund Manager LLC", None, "US"),
-        ("e-agent", "Sample Transfer Agent LLC", None, "US"),
-        ("e-bank", "Sample Custody Bank", None, "US"),
+    "legal_entities": ("entity_id VARCHAR, entity_name VARCHAR, lei VARCHAR, jurisdiction VARCHAR, role VARCHAR", [
+        ("e-mint", "Sample Mint Ltd", None, "IE", "Stablecoin issuer"),
+        ("e-manager", "Sample Fund Manager LLC", None, "US", "Fund manager"),
+        ("e-agent", "Sample Transfer Agent LLC", None, "US", "Transfer agent"),
+        ("e-bank", "Sample Custody Bank", None, "US", "Custodian"),
     ]),
     "tokenized_funds": ("fund_id VARCHAR, fund_name VARCHAR, regime VARCHAR, eligible_investor VARCHAR, ledger_role VARCHAR, minimum_investment_usd DECIMAL(38,6), manager_entity_id VARCHAR, transfer_agent_entity_id VARCHAR, administrator_entity_id VARCHAR, custodian_entity_id VARCHAR", [
         ("f-gov", "Sample Government Money Fund", "REGISTERED_40_ACT", "RETAIL", "SECONDARY", 1, "e-manager", "e-agent", "e-bank", "e-bank"),
@@ -33,17 +33,17 @@ TABLES = {
         ("f-priv", "Sample Private Liquidity Fund", "PRIVATE_3C7", "QUALIFIED_PURCHASER", "UNDISCLOSED", 100000, "e-manager", None, None, "e-bank"),
     ]),
     # usdx and usdx-old share a ticker on purpose.
-    "assets": ("asset_id VARCHAR, symbol VARCHAR, asset_name VARCHAR, dti_code VARCHAR, asset_class VARCHAR, supply_policy VARCHAR, issuer_entity_id VARCHAR, peg_currency VARCHAR, peg_mechanism VARCHAR, fund_id VARCHAR", [
-        ("ald", "ALD", "Alder Coin", None, "NATIVE_COIN", "INFLATIONARY", None, None, None, None),
-        ("bir", "BIR", "Birch Coin", None, "NATIVE_COIN", "FIXED", None, None, None, None),
-        ("usdx", "USDX", "Sample Dollar", None, "STABLECOIN", "ELASTIC", "e-mint", "USD", "FIAT_BACKED", None),
-        ("usdx-old", "USDX", "Older Sample Dollar", None, "STABLECOIN", "ELASTIC", None, "USD", "ALGORITHMIC", None),
-        ("eurx", "EURX", "Sample Euro", None, "STABLECOIN", "ELASTIC", "e-mint", "EUR", "FIAT_BACKED", None),
-        ("swp", "SWP", "Sample Swap Token", None, "GOVERNANCE", "FIXED", None, None, None, None),
-        ("wbir", "WBIR", "Wrapped Birch", None, "WRAPPED", "ELASTIC", "e-mint", None, None, None),
-        ("stald", "STALD", "Staked Alder", None, "LIQUID_STAKING", "ELASTIC", None, None, None, None),
-        ("govt", "GOVT", "Government Money Fund Token", None, "TOKENIZED_FUND", "ELASTIC", "e-manager", None, None, "f-gov"),
-        ("priv", "PRIV", "Private Liquidity Fund Token", None, "TOKENIZED_FUND", "ELASTIC", "e-manager", None, None, "f-priv"),
+    "assets": ("asset_id VARCHAR, symbol VARCHAR, asset_name VARCHAR, dti_code VARCHAR, asset_class VARCHAR, supply_policy VARCHAR, issuer_entity_id VARCHAR, peg_currency VARCHAR, peg_mechanism VARCHAR, fund_id VARCHAR, sector VARCHAR, primary_chain_id VARCHAR", [
+        ("ald", "ALD", "Alder Coin", None, "NATIVE_COIN", "INFLATIONARY", None, None, None, None, "Layer 1", "alder"),
+        ("bir", "BIR", "Birch Coin", None, "NATIVE_COIN", "FIXED", None, None, None, None, "Layer 1", "birch"),
+        ("usdx", "USDX", "Sample Dollar", None, "STABLECOIN", "ELASTIC", "e-mint", "USD", "FIAT_BACKED", None, "Stablecoin", "alder"),
+        ("usdx-old", "USDX", "Older Sample Dollar", None, "STABLECOIN", "ELASTIC", None, "USD", "ALGORITHMIC", None, "Stablecoin", "alder"),
+        ("eurx", "EURX", "Sample Euro", None, "STABLECOIN", "ELASTIC", "e-mint", "EUR", "FIAT_BACKED", None, "Stablecoin", "alder"),
+        ("swp", "SWP", "Sample Swap Token", None, "GOVERNANCE", "FIXED", None, None, None, None, "DEX", "alder"),
+        ("wbir", "WBIR", "Wrapped Birch", None, "WRAPPED", "ELASTIC", "e-mint", None, None, None, "Wrapped and staked", "alder"),
+        ("stald", "STALD", "Staked Alder", None, "LIQUID_STAKING", "ELASTIC", None, None, None, None, "Wrapped and staked", "alder"),
+        ("govt", "GOVT", "Government Money Fund Token", None, "TOKENIZED_FUND", "ELASTIC", "e-manager", None, None, "f-gov", "Tokenized fund", "alder"),
+        ("priv", "PRIV", "Private Liquidity Fund Token", None, "TOKENIZED_FUND", "ELASTIC", "e-manager", None, None, "f-priv", "Tokenized fund", "alder"),
     ]),
     "asset_relations": ("from_asset_id VARCHAR, relation_type VARCHAR, to_asset_id VARCHAR", [
         ("wbir", "WRAPS", "bir"), ("stald", "STAKING_RECEIPT_FOR", "ald"),

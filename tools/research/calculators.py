@@ -154,9 +154,9 @@ def portfolio_blend(ws, crypto_weights: dict[str, float], crypto_share: float = 
                    notes=["Backward-looking illustration on past data, not a recommendation."], params=dict(start=start, end=end, crypto_weights=weights, crypto_share=crypto_share))
 
 
-def rank_protocols(ws, numerator: str = "fees_usd", denominator: str = "tvl_usd", sector: str | None = None, start: str | None = None, end: str | None = None, top: int = 20) -> dict:
-    """Ranks protocols by numerator over average denominator (e.g. fees per dollar of TVL, annualised) and flags those whose numerator fell while the denominator rose versus the previous period."""
-    allowed = ["fees_usd", "revenue_usd", "volume_usd", "tvl_usd", "active_accounts"]
+def rank_protocols(ws, numerator: str = "total_revenue_usd", denominator: str = "tvl_usd", sector: str | None = None, start: str | None = None, end: str | None = None, top: int = 20) -> dict:
+    """Ranks protocols by numerator over average denominator (e.g. total_revenue_usd, the fees users pay, per dollar of TVL, annualised) and flags those whose numerator fell while the denominator rose versus the previous period."""
+    allowed = ["total_revenue_usd", "protocol_revenue_usd", "supply_side_revenue_usd", "volume_usd", "tvl_usd", "active_accounts"]
     ws.require([numerator, denominator], allowed, "metric")
     start, end = ws.period("protocol_daily", start, end, 90)
     length = end - start
@@ -176,14 +176,14 @@ def rank_protocols(ws, numerator: str = "fees_usd", denominator: str = "tvl_usd"
 
 def growth_compare(ws, chain_ids: list[str], start: str | None = None, end: str | None = None) -> dict:
     """Compares blockchains on growth in usage (fees, accounts, transactions, stablecoins, TVL) against growth in their native coin price."""
-    ws.require(chain_ids, ws.t["chains"].chain_id, "chain_id")
+    ws.require(chain_ids, ws.t["blockchains"].chain_id, "chain_id")
     start, end = ws.period("chain_daily", start, end, 180)
     d = ws.t["chain_daily"]
     d = d[d.chain_id.isin(chain_ids)]
     first, last = d[d.date.between(start, start + pd.Timedelta(days=6))], d[d.date.between(end - pd.Timedelta(days=6), end)]
     metrics = ["fees_usd", "active_accounts", "transactions", "stablecoin_supply_usd", "tvl_usd"]
     g = (last.groupby("chain_id")[metrics].mean() / first.groupby("chain_id")[metrics].mean() - 1).add_suffix("_growth")
-    native = ws.t["chains"].set_index("chain_id").native_asset_id
+    native = ws.t["blockchains"].set_index("chain_id").fee_asset_id
     px = ws.t["asset_daily"].set_index(["asset_id", "date"]).price_usd
     g["native_price_growth"] = [px.loc[(native[c], end)] / px.loc[(native[c], start)] - 1 for c in g.index]
     g["usage_growth_average"] = g[[m + "_growth" for m in metrics[:3]]].mean(axis=1)

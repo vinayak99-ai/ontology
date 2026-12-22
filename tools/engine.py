@@ -31,7 +31,10 @@ class Engine:
     def __init__(self, data_dir):
         self.model, self.ontology, self.mapping = load("semantic_model"), load("ontology"), load("mapping")
         self.metrics = {m["name"]: m["expression"]["sql"] for m in self.model["metrics"]}
-        self.datasets = {d["name"]: d for d in self.model["datasets"]}
+        # Tables without a file are left out, so a folder can hold only the tables it needs.
+        self.datasets = {d["name"]: d for d in self.model["datasets"] if (Path(data_dir) / f"{d['name']}.parquet").exists()}
+        self.model = {**self.model, "relationships": [r for r in self.model["relationships"] if r["from"] in self.datasets and r["to"] in self.datasets]}
+        self.metrics = {n: sql for n, sql in self.metrics.items() if re.search(r"(\w+)\.\w+", sql).group(1) in self.datasets}
         self.con = duckdb.connect()
         for name, d in self.datasets.items():
             path = str(Path(data_dir) / f"{name}.parquet").replace("'", "''")
@@ -109,6 +112,8 @@ class Engine:
         objects, links = {}, {}
         for m in self.mapping["concept_mappings"]:
             concept = m["concept"]
+            if not {t.split(".")[0] for o in m["object_mappings"] for t in self._leaves(o)} <= set(self.datasets):
+                continue
             objects[concept] = {r[0] for o in m["object_mappings"] for r in self._select([self._leaves(o)])}
 
             def walk(node, prefix):
@@ -119,14 +124,16 @@ class Engine:
                     walk(child, roles)
 
             for node in m["link_mappings"]:
-                walk(node, [])
+                used = {t.split(".")[0] for t in re.findall(r"\b([a-z_]+)\.[a-z_]+", str(node))}
+                if used <= set(self.datasets) | {"Blockchain", "DigitalAsset"}:
+                    walk(node, [])
         return objects, links
 
     def members(self, filled, name):
         """Objects of a concept, following derivations such as "Parent.rel == 'VALUE'"."""
         concept = concepts(self.ontology)[name]
         if "derived_by" not in concept:
-            return filled[0][name]
+            return filled[0].get(name, set())
         relation, value = re.fullmatch(r"\w+\.(\w+) == '(\w+)'", concept["derived_by"][0]).groups()
         links = filled[1].get(f"{root_of(self.ontology, name)}.{relation}", ())
         return {a for a, v in links if v == value} & self.members(filled, concept["extends"][0])
