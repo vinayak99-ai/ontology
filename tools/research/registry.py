@@ -38,3 +38,12 @@ def call(ws, tool, /, **kwargs):
     if tool not in TOOLS:
         raise KeyError(f"Unknown tool {tool}")
     return TOOLS[tool](ws, **kwargs)
+
+
+# Tools whose defined numbers come from the semantic layer. Each may still read the tables listed here
+# directly, for the reason given, but never to work out a number the semantic layer defines.
+SEMANTIC = {
+    "rank_protocols": {}, "value_capture": {}, "tokenization_landscape": {}, "competitor_tracker": {}, "shared_providers": {},
+    "depin_economics": {"depin_daily": "token rewards valued at each day's price, and node counts, have no semantic metric"},
+    "staking_overview": {"staking_daily": "validator count, liquid staking and restaked shares are shown as reported"},
+}

@@ -1,5 +1,6 @@
 """Loads the data, enforces coverage, and keeps every tool result so later tools reuse exact numbers."""
 import math
+import sys
 from pathlib import Path
 
 import numpy as np
@@ -83,6 +84,30 @@ class Workspace:
         if start > end:
             raise ToolError("start is after end.")
         return start, end
+
+    # ---- Semantic layer --------------------------------------------------------
+    def metric(self, metrics, by=(), filters=(), start=None, end=None):
+        """Defined numbers come from the semantic layer, never from the tool's own maths.
+
+        Tools call only this method, so the engine underneath can change without touching any tool.
+        Returns a DataFrame with one column per group field and per metric, and the layer's answer (notes, definitions, dates)."""
+        if getattr(self, "_layer", None) is None:
+            sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+            from semantic_layer import SemanticLayer
+            self._layer = SemanticLayer(self.dir)
+        day = lambda d: None if d is None else str(pd.Timestamp(d).date())
+        metrics = [metrics] if isinstance(metrics, str) else list(metrics)
+        answer = self._layer.query(metrics, group_by=list(by), filters=list(filters), start=day(start), end=day(end), limit=1000)
+        if answer["truncated"]:
+            raise ToolError("Too many rows from the semantic layer; filter further.")
+        frame = pd.DataFrame(answer["rows"], columns=list(by) + metrics)
+        frame.columns = [c.split(".")[-1] for c in frame.columns]
+        return frame, answer
+
+    def metric_definition(self, *names):
+        """The semantic layer's own definitions, so tool results say exactly what each number is."""
+        self.metric([names[0]]) if getattr(self, "_layer", None) is None else None
+        return " ".join(f"{n}: {self._layer.metrics[n]['description']}" for n in names)
 
     # ---- Results --------------------------------------------------------------
     def save(self, tool, frame, definition, source="Fictional demo data", notes=(), params=None, summary=None):

@@ -178,6 +178,8 @@ EXPECTED = {
     "fund_tokenized_share": 190000 / 330000,
     "fund_net_flows": 20000 - 6000,
     "fund_net_yield": (0.04 * 210000 + 0.05 * 120000) / 330000,
+    "fees_to_tvl": 90 * 365 / 53000,
+    "protocol_revenue_to_tvl": 16 * 365 / 53000,
     "exploit_losses": 1000,
     "incident_count": 2,
 }
@@ -192,7 +194,7 @@ EXPECTED_DAY2 = {
 
 @sample_only
 def test_every_metric_has_an_expected_value(e):
-    assert set(e.metrics) == set(EXPECTED) | set(EXPECTED_DAY2)
+    assert set(e.metrics) == set(EXPECTED) | set(EXPECTED_DAY2), "metrics on tables in the sample data; research metrics are checked on the demo data"
 
 
 @sample_only

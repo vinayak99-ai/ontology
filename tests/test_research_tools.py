@@ -333,6 +333,26 @@ def test_semantic_layer_runs_on_research_data_and_agrees_with_tools(data_dir, ws
     assert tvl == pytest.approx(ws.t["protocol_daily"].query("date == @day").tvl_usd.sum(), rel=1e-9)
 
 
+def test_defined_numbers_come_from_the_semantic_layer():
+    import inspect
+    import re
+    from engine import load
+    from research.registry import SEMANTIC
+    base = {m["name"]: re.search(r"(\w+)\.\w+", m["expression"]["sql"]).group(1) for m in load("semantic_model")["metrics"]}
+    for name, allowed in SEMANTIC.items():
+        src = inspect.getsource(TOOLS[name])
+        used = sorted(set(re.findall(r'"(\w+)"', src)) & set(base))
+        assert "ws.metric(" in src and used, f"{name} should ask the semantic layer"
+        for table in {base[m] for m in used} - set(allowed):
+            assert f'ws.t["{table}"]' not in src, f"{name} reads {table} directly; ask the semantic layer for {', '.join(m for m in used if base[m] == table)} instead"
+
+
+def test_every_tool_has_a_metric_status():
+    doc = (ROOT / "skills" / "SEMANTIC_METRICS.md").read_text()
+    for name in TOOLS:
+        assert name in doc, f"{name} missing from SEMANTIC_METRICS.md"
+
+
 # ---- Skills and server -------------------------------------------------------------------------
 def test_skills_name_only_real_tools():
     skills = sorted((ROOT / "skills").glob("*/SKILL.md"))

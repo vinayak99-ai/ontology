@@ -53,9 +53,9 @@ TABLES = {
         ("alder", "sample-2", "eurx", "ERC-20"), ("alder", "sample-3", "wbir", "ERC-20"),
         ("alder", "sample-4", "govt", "ERC-20"), ("alder", "sample-5", "swp", "ERC-20"),
     ]),
-    "protocols": ("protocol_id VARCHAR, protocol_name VARCHAR, protocol_type VARCHAR, permission_type VARCHAR, governance_asset_id VARCHAR", [
-        ("swap-v1", "Sample Swap v1", "EXCHANGE", "PERMISSIONLESS", "swp"),
-        ("lend-v2", "Sample Lend v2", "LENDING", "PERMISSIONLESS", None),
+    "protocols": ("protocol_id VARCHAR, protocol_name VARCHAR, protocol_type VARCHAR, permission_type VARCHAR, governance_asset_id VARCHAR, sector VARCHAR", [
+        ("swap-v1", "Sample Swap v1", "EXCHANGE", "PERMISSIONLESS", "swp", "DEX"),
+        ("lend-v2", "Sample Lend v2", "LENDING", "PERMISSIONLESS", None, "Lending"),
     ]),
     "protocol_deployments": ("protocol_id VARCHAR, chain_id VARCHAR", [
         ("swap-v1", "alder"), ("swap-v1", "cedar"), ("lend-v2", "alder"),

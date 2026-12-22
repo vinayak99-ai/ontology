@@ -14,28 +14,28 @@ def value_capture(ws, asset_ids: list[str] | None = None, start: str | None = No
         raise ToolError(f"Not governance tokens of a protocol: {', '.join(bad)}")
     start, end = ws.period("protocol_daily", start, end, 90)
     days = (end - start).days + 1
-    pd_ = ws.t["protocol_daily"]
-    pd_ = pd_[pd_.date.between(start, end)].groupby("protocol_id")[["total_revenue_usd", "protocol_revenue_usd"]].sum()
-    bb = ws.t["token_buybacks"]
-    bb = bb[bb.date.between(start, end)].groupby("asset_id")[["buyback_usd", "tokens_bought", "tokens_burned"]].sum()
-    px = ws.t["asset_daily"]
-    now = px[px.date == end].set_index("asset_id")
+    pd_, _ = ws.metric(["total_revenue", "protocol_revenue"], ["protocol_daily.protocol_id"], [], start, end)
+    pd_ = pd_.set_index("protocol_id").rename(columns={"total_revenue": "total_revenue_usd", "protocol_revenue": "protocol_revenue_usd"})
+    bb, _ = ws.metric(["buyback_spend", "tokens_bought", "tokens_burned"], ["token_buybacks.asset_id"], [], start, end)
+    bb = bb.set_index("asset_id").rename(columns={"buyback_spend": "buyback_usd"})
+    caps, _ = ws.metric("market_cap", ["asset_daily.asset_id"], [{"field": "asset_daily.asset_id", "op": "in", "value": list(ids)}], end, end)
+    now = caps.set_index("asset_id")
     u = ws.t["token_unlocks"]
     rows = []
     for a in ids:
         pid = tax.loc[a, "protocol_id"]
-        fees, rev = pd_.loc[pid, "total_revenue_usd"], pd_.loc[pid, "protocol_revenue_usd"]
+        fees, rev = pd_.loc[pid, "total_revenue_usd"], pd_.loc[pid, "protocol_revenue_usd"]  # from the semantic layer
         buy = bb.loc[a] if a in bb.index else pd.Series(dict(buyback_usd=0.0, tokens_bought=0.0, tokens_burned=0.0))
         unl_past = u[(u.asset_id == a) & u.unlock_date.between(start, end)].tokens.sum()
         unl_next = u[(u.asset_id == a) & (u.unlock_date > end) & (u.unlock_date <= end + pd.Timedelta(days=90))].tokens.sum()
-        mcap = now.loc[a, "market_cap_usd"]
+        mcap = now.loc[a, "market_cap"]
         rows.append(dict(asset_id=a, protocol_id=pid, fees_usd=fees, revenue_usd=rev, buyback_usd=buy.buyback_usd,
                          share_of_revenue_returned=buy.buyback_usd / rev if rev else np.nan, tokens_bought=buy.tokens_bought, tokens_burned=buy.tokens_burned,
                          tokens_unlocked=unl_past, net_supply_change_tokens=unl_past - buy.tokens_burned, tokens_unlocking_next_90d=unl_next,
                          buybacks_cover_unlocks=buy.tokens_bought >= unl_past if unl_past else True,
                          price_to_fees=mcap / (fees * 365 / days), price_to_revenue=mcap / (rev * 365 / days) if rev else np.nan))
     out = pd.DataFrame(rows).sort_values("share_of_revenue_returned", ascending=False)
-    return ws.save("value_capture", out, "Totals over the period. Multiples = market cap on the last day / fees or revenue scaled to a year. net_supply_change_tokens = unlocked minus burned (positive means supply grew).",
+    return ws.save("value_capture", out, "Totals over the period, from the semantic layer (" + ws.metric_definition("total_revenue", "protocol_revenue", "buyback_spend") + ") Multiples = market cap on the last day / fees or revenue scaled to a year: they combine two tables, so the tool divides. net_supply_change_tokens = unlocked minus burned (positive means supply grew).",
                    notes=["A buyback does not make a protocol sustainable on its own: check revenue trend and unlocks too.",
                           "Bought tokens that are not burned can be sold again later."], params=dict(start=start, end=end))
 
@@ -72,23 +72,29 @@ def treasury_monitor(ws, company_ids: list[str] | None = None, start: str | None
 
 
 def tokenization_landscape(ws, by: str = "category", start: str | None = None, end: str | None = None) -> dict:
-    """Tokenized real-world assets grouped by category, issuer or blockchain: value now, growth, share of total, share used in DeFi, plus open interest in real-world asset perpetual futures."""
-    if by not in ("category", "issuer", "chain_id"):
+    """Tokenized real-world assets grouped by category, issuer or blockchain: value now, growth, share of total, share used in DeFi, plus open interest in real-world asset perpetual futures. Values come from the semantic layer."""
+    field = {"category": "rwa_products.category", "issuer": "rwa_product_issuer.entity_name", "chain_id": "rwa_products.chain_id"}
+    if by not in field:
         raise ToolError("by must be category, issuer or chain_id")
     start, end = ws.period("rwa_daily", start, end, 365)
-    d = ws.t["rwa_daily"].merge(ws.t["rwa_products"], on="product_id")
-    s0, s1 = d[d.date == start], d[d.date == end]
-    g1 = s1.groupby(by).agg(market_cap_usd=("market_cap_usd", "sum"), products=("product_id", "nunique"))
-    g1["defi_used_usd"] = (s1.market_cap_usd * s1.defi_share).groupby(s1[by]).sum()
-    g0 = s0.groupby(by).market_cap_usd.sum()
-    out = g1.assign(growth=g1.market_cap_usd / g0 - 1, share_of_total=g1.market_cap_usd / g1.market_cap_usd.sum(),
-                    defi_share=g1.defi_used_usd / g1.market_cap_usd).drop(columns="defi_used_usd").reset_index().sort_values("market_cap_usd", ascending=False)
-    p = ws.t["rwa_perps_daily"]
-    p0, p1 = p[p.date == start].set_index("category"), p[p.date == end].set_index("category")
-    perps = pd.DataFrame(dict(open_interest_usd=p1.open_interest_usd, open_interest_growth=p1.open_interest_usd / p0.open_interest_usd - 1)).reset_index()
-    pid = ws.save("rwa_perps", perps, "Open interest in perpetual futures on real-world assets, by category, on the last day.", params=dict(start=start, end=end))["result_id"]
-    total0, total1 = s0.market_cap_usd.sum(), s1.market_cap_usd.sum()
-    return ws.save("tokenization_landscape", out, "Value of tokenized real-world assets on the last day, growth since the first day. defi_share = share of value deposited in DeFi apps.",
+    v1, answer = ws.metric(["tokenized_value", "rwa_defi_share"], [field[by]], [], end, end)
+    v0, _ = ws.metric("tokenized_value", [field[by]], [], start, start)
+    key = field[by].split(".")[1]
+    products = ws.t["rwa_products"].merge(ws.t["legal_entities"][["entity_id", "entity_name"]], left_on="issuer_entity_id", right_on="entity_id", how="left")
+    counts = products.groupby(key, dropna=False).product_id.nunique()
+    out = v1.merge(v0, on=key, how="left", suffixes=("", "_start")).rename(columns={key: by, "tokenized_value": "market_cap_usd", "rwa_defi_share": "defi_share"})
+    out["products"] = out[by].map(counts)
+    out = out.assign(growth=out.market_cap_usd / out.tokenized_value_start - 1, share_of_total=out.market_cap_usd / out.market_cap_usd.sum())
+    out = out[[by, "market_cap_usd", "products", "growth", "share_of_total", "defi_share"]].sort_values("market_cap_usd", ascending=False).reset_index(drop=True)
+    p1, _ = ws.metric("rwa_perps_open_interest", ["rwa_perps_daily.category"], [], end, end)
+    p0, _ = ws.metric("rwa_perps_open_interest", ["rwa_perps_daily.category"], [], start, start)
+    perps = p1.merge(p0, on="category", suffixes=("", "_start"))
+    perps = pd.DataFrame(dict(category=perps.category, open_interest_usd=perps.rwa_perps_open_interest,
+                              open_interest_growth=perps.rwa_perps_open_interest / perps.rwa_perps_open_interest_start - 1))
+    pid = ws.save("rwa_perps", perps, ws.metric_definition("rwa_perps_open_interest"), source="Semantic layer over fictional demo data", params=dict(start=start, end=end))["result_id"]
+    total0, total1 = v0.tokenized_value.sum(), v1.tokenized_value.sum()
+    return ws.save("tokenization_landscape", out, ws.metric_definition("tokenized_value", "rwa_defi_share") + " Growth compares the first and last day.",
+                   source="Semantic layer over fictional demo data",
                    notes=[f"Perpetual futures on real-world assets: {pid}", "Perpetuals give price exposure only, with no claim on the asset."],
                    params=dict(start=start, end=end, by=by), summary=dict(total_usd=total1, total_growth=total1 / total0 - 1, perps_open_interest_usd=float(perps.open_interest_usd.sum())))
 
@@ -119,8 +125,9 @@ def activity_quality(ws, entity_type: str = "asset", ids: list[str] | None = Non
 def competitor_tracker(ws, start: str | None = None, end: str | None = None, issuer: str | None = None) -> dict:
     """Who is doing what in tokenization: launches and announcements in the period, market share by issuer now and at the start, growth, categories and blockchains each issuer uses, and how they keep records and distribute."""
     start, end = ws.period("rwa_daily", start, end, 180)
-    d = ws.t["rwa_daily"].merge(ws.t["rwa_products"], on="product_id")
-    s0, s1 = d[d.date == start].groupby("issuer").market_cap_usd.sum(), d[d.date == end].groupby("issuer").market_cap_usd.sum()
+    v1, _ = ws.metric("tokenized_value", ["rwa_product_issuer.entity_name"], [], end, end)
+    v0, _ = ws.metric("tokenized_value", ["rwa_product_issuer.entity_name"], [], start, start)
+    s1, s0 = v1.set_index("entity_name").tokenized_value, v0.set_index("entity_name").tokenized_value
     l = ws.t["tokenization_launches"]
     share = pd.DataFrame(dict(value_usd=s1, value_start_usd=s0)).fillna(0)
     share = share.assign(share_now=share.value_usd / share.value_usd.sum(), share_start=share.value_start_usd / share.value_start_usd.sum())
@@ -137,6 +144,6 @@ def competitor_tracker(ws, start: str | None = None, end: str | None = None, iss
             raise ToolError(f"Unknown issuer {issuer!r}. Known: {', '.join(sorted(l.issuer.unique()))}")
     mid = ws.save("tokenization_moves", moves.sort_values("date", ascending=False)[["date", "issuer", "product", "category", "chains", "structure", "status", "record_keeping", "distribution", "launch_size_usd", "source"]],
                   "Launches and announcements in the period, newest first.", source="Synthetic Newswire (fictional)", params=dict(start=start, end=end))["result_id"]
-    return ws.save("competitor_tracker", table, "Value of each issuer's tokenized products on the last day and the first; share of all tracked tokenized value; categories, blockchains and record keeping across its products.",
+    return ws.save("competitor_tracker", table, "Value of each issuer's tokenized products on the last day and the first (" + ws.metric_definition("tokenized_value") + "); share of all tracked tokenized value; categories, blockchains and record keeping across its products.",
                    notes=[f"Launches and announcements in the period: {mid}", "Announced products have no value until they go live.",
                           "Share is of tracked products only; issuers outside the data are missing."], params=dict(start=start, end=end))

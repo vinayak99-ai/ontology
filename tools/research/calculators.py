@@ -155,23 +155,26 @@ def portfolio_blend(ws, crypto_weights: dict[str, float], crypto_share: float = 
 
 
 def rank_protocols(ws, numerator: str = "total_revenue_usd", denominator: str = "tvl_usd", sector: str | None = None, start: str | None = None, end: str | None = None, top: int = 20) -> dict:
-    """Ranks protocols by numerator over average denominator (e.g. total_revenue_usd, the fees users pay, per dollar of TVL, annualised) and flags those whose numerator fell while the denominator rose versus the previous period."""
-    allowed = ["total_revenue_usd", "protocol_revenue_usd", "supply_side_revenue_usd", "volume_usd", "tvl_usd", "active_accounts"]
-    ws.require([numerator, denominator], allowed, "metric")
+    """Ranks protocols by revenue per dollar of TVL, annualised: numerator total_revenue_usd (fees users pay) or protocol_revenue_usd (the part kept). Flags protocols whose numerator fell while TVL rose against the previous period of equal length. The ratio comes from the semantic layer."""
+    ratio = {"total_revenue_usd": ("fees_to_tvl", "total_revenue"), "protocol_revenue_usd": ("protocol_revenue_to_tvl", "protocol_revenue")}
+    ws.require([numerator], ratio, "numerator")
+    ws.require([denominator], ["tvl_usd"], "denominator")
     start, end = ws.period("protocol_daily", start, end, 90)
     length = end - start
-    d = ws.t["protocol_daily"].merge(ws.t["protocols"][["protocol_id", "protocol_name", "sector"]])
-    if sector:
-        d = d[d.sector == ws.require(sector, d.sector, "sector")[0]]
-    now, before = d[d.date.between(start, end)], d[d.date.between(start - length - pd.Timedelta(days=1), start - pd.Timedelta(days=1))]
-    agg = lambda x: x.groupby(["protocol_id", "protocol_name", "sector"]).agg(num=(numerator, "sum"), den=(denominator, "mean"))
-    a, b = agg(now), agg(before)
-    days = max((end - start).days + 1, 1)
-    out = a.assign(ratio_annualised=a.num / a.den * 365 / days, numerator_change=a.num / b.num - 1, denominator_change=a.den / b.den - 1)
+    by = ["protocols.protocol_id", "protocols.protocol_name", "protocols.sector"]
+    filters = [{"field": "protocols.sector", "op": "=", "value": ws.require(sector, ws.t["protocols"].sector, "sector")[0]}] if sector else []
+    ratio_metric, total_metric = ratio[numerator]
+    names = [ratio_metric, total_metric, "avg_tvl"]
+    now, answer = ws.metric(names, by, filters, start, end)
+    before, _ = ws.metric(names, by, filters, start - length - pd.Timedelta(days=1), start - pd.Timedelta(days=1))
+    out = now.merge(before[["protocol_id", total_metric, "avg_tvl"]], on="protocol_id", how="left", suffixes=("", "_before"))
+    out = out.assign(ratio_annualised=out[ratio_metric], numerator_change=out[total_metric] / out[total_metric + "_before"] - 1,
+                     denominator_change=out.avg_tvl / out.avg_tvl_before - 1)
     out["flag"] = np.where((out.numerator_change < 0) & (out.denominator_change > 0), f"{numerator} fell while {denominator} rose", "")
-    out = out.drop(columns=["num", "den"]).sort_values("ratio_annualised", ascending=False).head(top).reset_index()
-    return ws.save("rank_protocols", out, f"ratio_annualised = sum of {numerator} / average {denominator}, scaled to a year. Changes compare with the previous period of equal length.",
-                   params=dict(start=start, end=end, numerator=numerator, denominator=denominator))
+    out = out[["protocol_id", "protocol_name", "sector", "ratio_annualised", "numerator_change", "denominator_change", "flag"]]
+    out = out.sort_values("ratio_annualised", ascending=False).head(top).reset_index(drop=True)
+    return ws.save("rank_protocols", out, ws.metric_definition(ratio_metric) + " Changes compare totals and average TVL with the previous period of equal length.",
+                   source="Semantic layer over fictional demo data", notes=answer["notes"], params=dict(start=start, end=end, numerator=numerator, denominator=denominator))
 
 
 def growth_compare(ws, chain_ids: list[str], start: str | None = None, end: str | None = None) -> dict:

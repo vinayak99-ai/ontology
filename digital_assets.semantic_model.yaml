@@ -414,6 +414,13 @@ datasets:
         datatype: String
         dimension:
           is_time: false
+      - name: sector
+        description: Finer business label from the taxonomy, such as DEX or Liquid staking
+        expression:
+          sql: sector
+        datatype: String
+        dimension:
+          is_time: false
 
   - name: protocol_deployments
     description: Which blockchains each protocol runs on.
@@ -2669,6 +2676,7 @@ metrics:
       over_time: period_end
     extended_metadata:
       desired_direction: neutral
+      unit: usd
 
   - name: avg_market_cap
     description: Circulating market capitalisation in US dollars. Average of the daily totals over the dates selected.
@@ -2680,6 +2688,7 @@ metrics:
       over_time: average
     extended_metadata:
       desired_direction: neutral
+      unit: usd
 
   - name: market_cap_ex_claims
     description: 'Market capitalisation without wrapped, liquid staking and LP tokens, to avoid double counting.
@@ -2693,6 +2702,7 @@ metrics:
       over_time: period_end
     extended_metadata:
       desired_direction: neutral
+      unit: usd
 
   - name: avg_market_cap_ex_claims
     description: Market capitalisation without wrapped, liquid staking and LP tokens, to avoid double counting.
@@ -2706,6 +2716,7 @@ metrics:
       over_time: average
     extended_metadata:
       desired_direction: neutral
+      unit: usd
 
   - name: stablecoin_market_cap
     description: 'Market capitalisation of stablecoins only. Value at the end of the period: the last date with
@@ -2719,6 +2730,7 @@ metrics:
       over_time: period_end
     extended_metadata:
       desired_direction: neutral
+      unit: usd
 
   - name: avg_stablecoin_market_cap
     description: Market capitalisation of stablecoins only. Average of the daily totals over the dates selected.
@@ -2731,6 +2743,7 @@ metrics:
       over_time: average
     extended_metadata:
       desired_direction: neutral
+      unit: usd
 
   - name: asset_volume
     description: Traded value of assets in US dollars, added up over the dates selected.
@@ -2742,6 +2755,7 @@ metrics:
       over_time: sum
     extended_metadata:
       desired_direction: higher_is_better
+      unit: usd
 
   - name: asset_turnover
     description: Average daily traded value as a share of market capitalisation.
@@ -2753,6 +2767,7 @@ metrics:
       over_time: average
     extended_metadata:
       desired_direction: neutral
+      unit: fraction
 
   - name: max_peg_deviation_bps
     description: Largest daily closing distance from peg in basis points, in either direction. Moves within the
@@ -2765,6 +2780,7 @@ metrics:
       over_time: maximum
     extended_metadata:
       desired_direction: lower_is_better
+      unit: basis points
 
   - name: supply_on_chain
     description: 'US dollar value of tokens issued on blockchains. Value at the end of the period: the last date
@@ -2778,6 +2794,7 @@ metrics:
       over_time: period_end
     extended_metadata:
       desired_direction: neutral
+      unit: usd
 
   - name: avg_supply_on_chain
     description: US dollar value of tokens issued on blockchains. Average of the daily totals over the dates selected.
@@ -2789,6 +2806,7 @@ metrics:
       over_time: average
     extended_metadata:
       desired_direction: neutral
+      unit: usd
 
   - name: tvl
     description: 'Total value locked in protocols in US dollars. Value at the end of the period: the last date
@@ -2802,6 +2820,7 @@ metrics:
       over_time: period_end
     extended_metadata:
       desired_direction: higher_is_better
+      unit: usd
 
   - name: avg_tvl
     description: Total value locked in protocols in US dollars. Average of the daily totals over the dates selected.
@@ -2813,6 +2832,7 @@ metrics:
       over_time: average
     extended_metadata:
       desired_direction: higher_is_better
+      unit: usd
 
   - name: protocol_volume
     description: Traded value on exchange protocols, added up over the dates selected.
@@ -2824,6 +2844,7 @@ metrics:
       over_time: sum
     extended_metadata:
       desired_direction: higher_is_better
+      unit: usd
 
   - name: total_revenue
     description: All fees and interest paid by users, added up over the dates selected.
@@ -2835,6 +2856,7 @@ metrics:
       over_time: sum
     extended_metadata:
       desired_direction: higher_is_better
+      unit: usd
 
   - name: protocol_revenue
     description: Part of total revenue the protocol keeps, added up over the dates selected.
@@ -2847,6 +2869,7 @@ metrics:
       over_time: sum
     extended_metadata:
       desired_direction: higher_is_better
+      unit: usd
 
   - name: take_rate
     description: Share of total revenue the protocol keeps, as a fraction.
@@ -2858,6 +2881,7 @@ metrics:
       over_time: average
     extended_metadata:
       desired_direction: neutral
+      unit: fraction
 
   - name: annualised_protocol_revenue
     description: Protocol revenue over the dates selected, scaled to 365 days.
@@ -2869,6 +2893,7 @@ metrics:
       over_time: average
     extended_metadata:
       desired_direction: higher_is_better
+      unit: usd
 
   - name: lending_utilisation
     description: Outstanding loans as a share of outstanding deposits, as a fraction. Over several dates, days
@@ -2881,6 +2906,7 @@ metrics:
       over_time: average
     extended_metadata:
       desired_direction: neutral
+      unit: fraction
 
   - name: daily_active_accounts
     description: Average accounts active per day. Accounts using several protocols count once for each.
@@ -2893,6 +2919,7 @@ metrics:
       over_time: average
     extended_metadata:
       desired_direction: higher_is_better
+      unit: count
 
   - name: pool_tvl
     description: 'Value locked in pools in US dollars. Value at the end of the period: the last date with data.'
@@ -2904,6 +2931,7 @@ metrics:
       over_time: period_end
     extended_metadata:
       desired_direction: higher_is_better
+      unit: usd
 
   - name: avg_pool_tvl
     description: Value locked in pools in US dollars. Average of the daily totals over the dates selected.
@@ -2915,6 +2943,7 @@ metrics:
       over_time: average
     extended_metadata:
       desired_direction: higher_is_better
+      unit: usd
 
   - name: pool_fee_apr
     description: Annualised fees and interest earned by depositors, as a fraction of value locked. Excludes reward
@@ -2927,6 +2956,7 @@ metrics:
       over_time: average
     extended_metadata:
       desired_direction: higher_is_better
+      unit: fraction
 
   - name: fund_aum
     description: 'Assets of tokenized funds in US dollars. Value at the end of the period: the last date with
@@ -2939,6 +2969,7 @@ metrics:
       over_time: period_end
     extended_metadata:
       desired_direction: higher_is_better
+      unit: usd
 
   - name: avg_fund_aum
     description: Assets of tokenized funds in US dollars. Average of the daily totals over the dates selected.
@@ -2950,6 +2981,7 @@ metrics:
       over_time: average
     extended_metadata:
       desired_direction: higher_is_better
+      unit: usd
 
   - name: fund_tokenized_share
     description: Share of fund assets held as tokens, as a fraction. Over several dates, days with larger balances
@@ -2962,6 +2994,7 @@ metrics:
       over_time: average
     extended_metadata:
       desired_direction: neutral
+      unit: fraction
 
   - name: fund_net_flows
     description: Purchases less redemptions, added up over the dates selected.
@@ -2973,6 +3006,7 @@ metrics:
       over_time: sum
     extended_metadata:
       desired_direction: higher_is_better
+      unit: usd
 
   - name: fund_net_yield
     description: Seven-day net yield weighted by fund assets, as a fraction. Over several dates, days with larger
@@ -2985,6 +3019,7 @@ metrics:
       over_time: average
     extended_metadata:
       desired_direction: higher_is_better
+      unit: fraction
 
   - name: exploit_losses
     description: Gross losses from security incidents in US dollars, before recoveries.
@@ -2996,6 +3031,7 @@ metrics:
       over_time: sum
     extended_metadata:
       desired_direction: lower_is_better
+      unit: usd
 
   - name: incident_count
     description: Number of security incidents.
@@ -3007,6 +3043,7 @@ metrics:
       over_time: sum
     extended_metadata:
       desired_direction: lower_is_better
+      unit: count
 
   - name: chain_fees
     description: Transaction fees paid on blockchains, added up over the dates selected.
@@ -3018,6 +3055,7 @@ metrics:
       over_time: sum
     extended_metadata:
       desired_direction: higher_is_better
+      unit: usd
 
   - name: chain_daily_active_accounts
     description: 'Average accounts active per day on blockchains. Raw figures: check activity_organic_share before
@@ -3030,6 +3068,7 @@ metrics:
       over_time: average
     extended_metadata:
       desired_direction: higher_is_better
+      unit: count
 
   - name: chain_stablecoin_supply
     description: 'Stablecoins held on blockchains in US dollars. Value at the end of the period: the last date
@@ -3042,6 +3081,7 @@ metrics:
       over_time: period_end
     extended_metadata:
       desired_direction: higher_is_better
+      unit: usd
 
   - name: avg_chain_stablecoin_supply
     description: Stablecoins held on blockchains in US dollars. Average of the daily totals over the dates selected.
@@ -3053,6 +3093,7 @@ metrics:
       over_time: average
     extended_metadata:
       desired_direction: higher_is_better
+      unit: usd
 
   - name: activity_organic_share
     description: Share of transactions left after removing bots, wash trading and spam.
@@ -3065,6 +3106,7 @@ metrics:
       over_time: average
     extended_metadata:
       desired_direction: higher_is_better
+      unit: fraction
 
   - name: protocol_holdings_value
     description: 'Value of covered assets held in protocols. Value at the end of the period: the last date with
@@ -3078,6 +3120,7 @@ metrics:
       over_time: period_end
     extended_metadata:
       desired_direction: neutral
+      unit: usd
 
   - name: avg_protocol_holdings_value
     description: Value of covered assets held in protocols. Average of the daily totals over the dates selected.
@@ -3089,6 +3132,7 @@ metrics:
       over_time: average
     extended_metadata:
       desired_direction: neutral
+      unit: usd
 
   - name: depin_customer_revenue
     description: Customer revenue of DePIN networks, added up over the dates selected.
@@ -3100,6 +3144,7 @@ metrics:
       over_time: sum
     extended_metadata:
       desired_direction: higher_is_better
+      unit: usd
 
   - name: buyback_spend
     description: Spent on token buybacks, added up over the dates selected.
@@ -3111,6 +3156,7 @@ metrics:
       over_time: sum
     extended_metadata:
       desired_direction: higher_is_better
+      unit: usd
 
   - name: tokens_burned
     description: Tokens destroyed through buybacks, added up over the dates selected. Only meaningful for one
@@ -3124,6 +3170,7 @@ metrics:
       over_time: sum
     extended_metadata:
       desired_direction: neutral
+      unit: tokens
 
   - name: top10_holder_share
     description: Average share of supply in the ten largest wallets.
@@ -3136,6 +3183,7 @@ metrics:
       over_time: average
     extended_metadata:
       desired_direction: lower_is_better
+      unit: fraction
 
   - name: open_interest
     description: 'Value of open perpetual futures positions. Value at the end of the period: the last date with
@@ -3150,6 +3198,7 @@ metrics:
       over_time: period_end
     extended_metadata:
       desired_direction: neutral
+      unit: usd
 
   - name: avg_open_interest
     description: Value of open perpetual futures positions. Average of the daily totals over the dates selected.
@@ -3161,6 +3210,7 @@ metrics:
       over_time: average
     extended_metadata:
       desired_direction: neutral
+      unit: usd
 
   - name: avg_funding_rate
     description: Average 8-hour funding rate; positive means longs pay shorts.
@@ -3173,6 +3223,7 @@ metrics:
       over_time: average
     extended_metadata:
       desired_direction: neutral
+      unit: fraction
 
   - name: etp_net_flows
     description: Net flows into exchange-traded products, added up over the dates selected.
@@ -3184,6 +3235,7 @@ metrics:
       over_time: sum
     extended_metadata:
       desired_direction: higher_is_better
+      unit: usd
 
   - name: etp_aum
     description: 'Assets of exchange-traded products. Value at the end of the period: the last date with data.'
@@ -3195,6 +3247,7 @@ metrics:
       over_time: period_end
     extended_metadata:
       desired_direction: higher_is_better
+      unit: usd
 
   - name: avg_etp_aum
     description: Assets of exchange-traded products. Average of the daily totals over the dates selected.
@@ -3206,6 +3259,7 @@ metrics:
       over_time: average
     extended_metadata:
       desired_direction: higher_is_better
+      unit: usd
 
   - name: tokenized_value
     description: 'Value of tokenized real-world asset products. Value at the end of the period: the last date
@@ -3219,6 +3273,7 @@ metrics:
       over_time: period_end
     extended_metadata:
       desired_direction: higher_is_better
+      unit: usd
 
   - name: avg_tokenized_value
     description: Value of tokenized real-world asset products. Average of the daily totals over the dates selected.
@@ -3230,6 +3285,7 @@ metrics:
       over_time: average
     extended_metadata:
       desired_direction: higher_is_better
+      unit: usd
 
   - name: rwa_defi_share
     description: Share of tokenized value deposited in DeFi apps, weighted by value. Over several dates, days
@@ -3242,6 +3298,7 @@ metrics:
       over_time: average
     extended_metadata:
       desired_direction: neutral
+      unit: fraction
 
   - name: rwa_perps_open_interest
     description: 'Open interest in perpetual futures on real-world assets. Never add to tokenized value. Value
@@ -3255,6 +3312,7 @@ metrics:
       over_time: period_end
     extended_metadata:
       desired_direction: neutral
+      unit: usd
 
   - name: avg_rwa_perps_open_interest
     description: Open interest in perpetual futures on real-world assets. Never add to tokenized value. Average
@@ -3267,6 +3325,7 @@ metrics:
       over_time: average
     extended_metadata:
       desired_direction: neutral
+      unit: usd
 
   - name: staked_share
     description: Average share of supply staked.
@@ -3279,6 +3338,7 @@ metrics:
       over_time: average
     extended_metadata:
       desired_direction: neutral
+      unit: fraction
 
   - name: staking_real_yield
     description: 'Average reward rate minus inflation: what stakers gain against all holders.'
@@ -3292,6 +3352,33 @@ metrics:
       over_time: average
     extended_metadata:
       desired_direction: higher_is_better
+      unit: fraction
+
+  - name: staking_reward_rate
+    description: Average annual staking reward rate.
+    expression:
+      sql: SUM(staking_daily.reward_rate) / NULLIF(COUNT(staking_daily.reward_rate), 0)
+    datatype: Decimal
+    ai_context:
+      synonyms: [staking APR]
+      instructions: Group or filter by assets.symbol.
+      over_time: average
+    extended_metadata:
+      desired_direction: higher_is_better
+      unit: fraction
+
+  - name: staking_inflation_rate
+    description: Average annual new supply of proof-of-stake coins.
+    expression:
+      sql: SUM(staking_daily.inflation_rate) / NULLIF(COUNT(staking_daily.inflation_rate), 0)
+    datatype: Decimal
+    ai_context:
+      synonyms: [issuance rate]
+      instructions: Group or filter by assets.symbol.
+      over_time: average
+    extended_metadata:
+      desired_direction: lower_is_better
+      unit: fraction
 
   - name: top5_validator_share
     description: Average share of stake held by the five largest validators. Above a third, a few operators could
@@ -3305,6 +3392,7 @@ metrics:
       over_time: average
     extended_metadata:
       desired_direction: lower_is_better
+      unit: fraction
 
   - name: tokens_slashed
     description: Tokens destroyed by slashing. Only meaningful for one coin at a time.
@@ -3317,6 +3405,45 @@ metrics:
       over_time: sum
     extended_metadata:
       desired_direction: lower_is_better
+      unit: tokens
+
+  - name: fees_to_tvl
+    description: Fees users paid, scaled to a year, per dollar of average TVL. Grouped totals divide total fees
+      by total TVL, so small protocols do not skew a sector.
+    expression:
+      sql: SUM(protocol_daily.total_revenue_usd) * 365 / NULLIF(SUM(protocol_daily.tvl_usd), 0)
+    datatype: Decimal
+    ai_context:
+      synonyms: [fees per TVL, capital efficiency]
+      over_time: average
+    extended_metadata:
+      desired_direction: higher_is_better
+      unit: fraction
+
+  - name: protocol_revenue_to_tvl
+    description: Revenue the protocol kept, scaled to a year, per dollar of average TVL.
+    expression:
+      sql: SUM(protocol_daily.protocol_revenue_usd) * 365 / NULLIF(SUM(protocol_daily.tvl_usd), 0)
+    datatype: Decimal
+    ai_context:
+      synonyms: [revenue per TVL]
+      over_time: average
+    extended_metadata:
+      desired_direction: higher_is_better
+      unit: fraction
+
+  - name: tokens_bought
+    description: Tokens bought back, added up over the dates selected. Only meaningful for one token at a time.
+    expression:
+      sql: SUM(token_buybacks.tokens_bought)
+    datatype: Decimal
+    ai_context:
+      synonyms: [tokens repurchased]
+      instructions: Group or filter by assets.symbol.
+      over_time: sum
+    extended_metadata:
+      desired_direction: neutral
+      unit: tokens
 
   - name: launch_count
     description: Number of tokenization launches and announcements.
@@ -3328,3 +3455,4 @@ metrics:
       over_time: sum
     extended_metadata:
       desired_direction: neutral
+      unit: count

@@ -49,8 +49,8 @@ def shared_providers(ws, role: str = "transfer_agent", as_of: str | None = None)
     """Groups tokenized funds that share a transfer_agent, custodian or blockchain, with their combined AUM."""
     funds = ws.t["tokenized_funds"]
     _, day = ws.period("fund_daily", None, as_of)
-    aum = ws.t["fund_daily"]
-    aum = aum[aum.date == day].set_index("fund_id").aum_usd
+    by_fund, _ = ws.metric("fund_aum", ["fund_daily.fund_id"], [], day, day)  # AUM as the semantic layer defines it
+    aum = by_fund.set_index("fund_id").fund_aum
     if role in ("transfer_agent", "custodian"):
         links = funds[["fund_id", f"{role}_entity_id"]].rename(columns={f"{role}_entity_id": "provider"}).dropna()
         links["provider"] = links.provider.map(ws.t["legal_entities"].set_index("entity_id").entity_name)

@@ -14,14 +14,17 @@ def depin_economics(ws, asset_ids: list[str] | None = None, start: str | None = 
         raise ToolError(f"No DePIN data for: {', '.join(sorted(missing))}. List DePIN tokens with list_assets sector DePIN.")
     start, end = ws.period("depin_daily", start, end, 90)
     length = end - start
-    d = ws.t["depin_daily"].merge(ws.t["asset_daily"][["asset_id", "date", "price_usd"]], on=["asset_id", "date"])
+    d = ws.t["depin_daily"].drop(columns="revenue_usd").merge(ws.t["asset_daily"][["asset_id", "date", "price_usd"]], on=["asset_id", "date"])
     d = d[d.asset_id.isin(ids)].assign(rewards_usd=lambda x: x.rewards_tokens * x.price_usd)
 
     def window(a, b):
         w = d[d.date.between(a, b)].groupby("asset_id")
-        return w.agg(revenue_usd=("revenue_usd", "sum"), rewards_usd=("rewards_usd", "sum"), nodes=("active_nodes", "last"))
+        rev, _ = ws.metric("depin_customer_revenue", ["depin_daily.asset_id"], [{"field": "depin_daily.asset_id", "op": "in", "value": list(ids)}], a, b)
+        # Rewards are tokens valued at each day's price, which joins two tables, so the tool values them.
+        return w.agg(rewards_usd=("rewards_usd", "sum"), nodes=("active_nodes", "last")).join(rev.set_index("asset_id").depin_customer_revenue.rename("revenue_usd"))
 
     now, before = window(start, end), window(start - length - pd.Timedelta(days=1), start - pd.Timedelta(days=1))
+    now = now[["revenue_usd", "rewards_usd", "nodes"]]
     out = now.assign(revenue_to_rewards=now.revenue_usd / now.rewards_usd, revenue_growth=now.revenue_usd / before.revenue_usd - 1,
                      node_growth=now.nodes / before.nodes - 1)
     out["reading"] = np.select([out.revenue_to_rewards >= 1, out.revenue_to_rewards >= 0.25], ["revenue covers rewards", "rewards well above revenue"],
