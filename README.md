@@ -181,7 +181,7 @@ Seven tools work this way today: `rank_protocols`, `value_capture`, `tokenizatio
 
 ## The ontology and the semantic layer
 
-**The ontology** (`digital_assets.ontology.yaml`) has 40 entity types and 55 value types:
+**The ontology** (`digital_assets.ontology.yaml`) has 40 entity types and 55 value types. `docs/ontology_overview.md` shows each entity's properties, links and daily values in plain tables:
 
 - **Core:** digital assets and their subtypes (native coins, stablecoins by peg mechanism, tokenized fund shares, governance, wrapped and liquid staking tokens), blockchains, token deployments, protocols, pools, tokenized funds, legal entities and security incidents.
 - **Research areas:** benchmarks, vendor identifiers, token unlocks, slashing events, governance proposals, regulatory events, news items, themes, exchange-traded products, treasury companies, tokenized products and tokenization launches.
@@ -263,7 +263,7 @@ This finds duplicate keys, broken joins, unknown classification values and missi
 | **Add a skill** | Create `skills/<name>/SKILL.md` with a name, a one-line description and steps that name existing tools. Run `python tools/build_skill_map.py` |
 | **Add a tool** | Write the function in `tools/research/`, register it in `registry.py`, and get defined numbers through `ws.metric`. If it reads a raw table for a defined number, list the reason in `SEMANTIC` in `registry.py`. Add it to `skills/SEMANTIC_METRICS.md` |
 | **Add a top-of-mind theme** | Add it to `skills/themes.yaml` with keywords, asset classes, why it matters and follow-up tools |
-| **Change the ontology** | Edit `digital_assets.ontology.yaml`, map new relationships in `digital_assets.mapping.yaml`, then run `python tools/build_graph_model.py` |
+| **Change the ontology** | Edit `digital_assets.ontology.yaml`, map new relationships in `digital_assets.mapping.yaml`, then run `python tools/build_graph_model.py` and `python tools/build_ontology_overview.py` |
 
 After any change, run `python tools/build_skill_map.py` and `pytest tests`. Tests fail if generated files are out of date, if a skill names a tool that does not exist, or if a tool reads a table the semantic model does not know.
 
@@ -347,7 +347,7 @@ The tests check four things:
 | `examples/` | Demo prompts with expected answers, and two demo questions run end to end with their reports |
 | `graph/` | Neo4j model, constraints and example queries (generated) |
 | `evals/` | Verified questions for testing agents |
-| `docs/` | One-slide overview of the workflow |
+| `docs/` | One-slide overview of the workflow, and the ontology overview (generated) |
 | `tests/` | Small fictional sample data and all automated checks |
 
 ---

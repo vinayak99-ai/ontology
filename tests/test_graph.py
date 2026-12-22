@@ -60,6 +60,11 @@ def test_generated_files_are_current():
     assert done.returncode == 0, done.stderr
 
 
+def test_ontology_overview_is_current():
+    done = subprocess.run([sys.executable, str(ROOT / "tools/build_ontology_overview.py"), "--check"], capture_output=True, text=True)
+    assert done.returncode == 0, done.stderr
+
+
 def test_nothing_is_dropped_silently():
     g = Graph()
     total = sum(len(c["relationships"]) for c in g.entities)
