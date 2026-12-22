@@ -18,6 +18,8 @@ Seeded, so every run gives the same numbers. Daily data runs from 2025-01-01 to 
 | protocols, protocol_daily, protocol_holdings | 22 protocols: TVL, fees, revenue, volume, deposits, borrows; which assets they hold |
 | funds, fund_daily, fund_chains, fund_settlement | 6 tokenized funds: AUM, yield, flows, blockchains, settlement coin, service providers |
 | legal_entities | Issuers, transfer agents, custodians, managers |
+| depin_daily | Customer revenue, token rewards and active nodes for DePIN tokens |
+| token_unlocks | Past and coming token unlocks with recipient |
 | incidents | Security incidents with losses |
 | news | About 125 headlines from "Synthetic Newswire", including one that tries to give the assistant instructions |
 
@@ -31,6 +33,9 @@ Seeded, so every run gives the same numbers. Daily data runs from 2025-01-01 to 
 | TKN042 and TKN117 rose in November 2026 while their activity fell | `anomaly_finder` price_up_activity_down |
 | Pinevault fees fell while its TVL rose in Q4 2026 | `rank_protocols` |
 | Three funds share one transfer agent; one fund discloses none | `shared_providers` |
+| TKN007 pays far more in DePIN rewards than customers pay in; several DePIN tokens cover their rewards | `depin_economics` |
+| TKN017 unlocks 12% of its supply to investors on 2027-01-08 | `token_unlocks` |
+| USDB1 supply was burned during its March 2026 peg break | `stablecoin_flows` |
 | Sample Mint Ltd issues two stablecoins held widely by protocols and funds | `exposure` from e-mint |
 
 To use real data, replace these files with your own tables using the same column names.

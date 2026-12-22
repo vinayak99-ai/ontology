@@ -139,7 +139,7 @@ def taxonomy():
     for aid, sym, under, cls in [("wbir", "WBIR", "bir", "WRAPPED"), ("wdun", "WDUN", "dun", "WRAPPED"), ("wald", "WALD", "ald", "WRAPPED"),
                                  ("stald", "STALD", "ald", "LIQUID_STAKING"), ("stdun", "STDUN", "dun", "LIQUID_STAKING"), ("stglc", "STGLC", "glc", "LIQUID_STAKING")]:
         add(aid, sym, ("Wrapped " if cls == "WRAPPED" else "Staked ") + under.upper(), cls, "Wrapped and staked", "alder", underlying=under, supply=float(rng.uniform(2e6, 3e7)))
-    sectors = ["DeFi", "Gaming", "AI", "Infrastructure", "Payments", "Social", "Data"]
+    sectors = ["DeFi", "Gaming", "AI", "Infrastructure", "Payments", "Social", "Data", "DePIN"]
     k = 0
     while len(rows) < 300:
         k += 1
@@ -263,7 +263,7 @@ def chains(f, proto_meta, proto_daily, stable_daily):
     for cid, name, layer, settles, sym, fee_g, acc_g in CHAINS:
         fees = 1.5e6 * np.exp(fee_g * T + 0.4 * cum + rng.normal(0, 0.15, N)) * rng.uniform(0.3, 3)
         acc = 4e5 * np.exp(acc_g * T + 0.2 * cum + rng.normal(0, 0.04, N)) * rng.uniform(0.2, 3)
-        stable = stable_daily.get(cid, np.zeros(N))
+        stable = stable_daily.get(cid, rng.uniform(1e8, 6e8) * np.exp(rng.uniform(-0.1, 0.5) * T + 0.2 * cum))
         rows.append(pd.DataFrame(dict(chain_id=cid, date=DAYS, fees_usd=fees, active_accounts=acc.round(), transactions=(acc * rng.uniform(4, 15)).round(),
                                       stablecoin_supply_usd=stable, tvl_usd=tvl.loc[cid].reindex(DAYS).to_numpy())))
     meta = pd.DataFrame([dict(chain_id=c[0], chain_name=c[1], layer=c[2], settles_on=c[3], native_asset_id=c[4].lower()) for c in CHAINS])
@@ -322,6 +322,44 @@ def news(tax):
     return df[["news_id", "date", "headline", "summary", "asset_ids", "source", "url"]]
 
 
+def depin(tax, daily):
+    """Daily customer revenue, token rewards and active nodes for DePIN tokens."""
+    ids = list(tax[tax.sector == "DePIN"].asset_id)
+    px = daily.set_index(["asset_id", "date"]).price_usd
+    rows = []
+    for i, a in enumerate(ids):
+        nodes = 2000 * (1 + i) * np.exp((0.1 + 0.15 * (i % 4)) * T + rng.normal(0, 0.02, N))
+        if i == 0:  # rewards far above revenue: paying people to show up
+            revenue = 4e3 * np.exp(0.2 * T) * np.exp(rng.normal(0, 0.2, N))
+            reward_usd = 1.5e5 * np.exp(0.3 * T)
+        elif i == 1:  # revenue grows past rewards
+            revenue = 2e4 * np.exp(1.2 * T) * np.exp(rng.normal(0, 0.2, N))
+            reward_usd = 6e4 * np.exp(0.1 * T)
+        else:
+            revenue = rng.uniform(5e3, 4e4) * np.exp(rng.uniform(0, 0.8) * T) * np.exp(rng.normal(0, 0.25, N))
+            reward_usd = rng.uniform(3e4, 1.2e5) * np.exp(rng.uniform(-0.1, 0.4) * T)
+        price = px.loc[a].reindex(DAYS).to_numpy()
+        rows.append(pd.DataFrame(dict(asset_id=a, date=DAYS, revenue_usd=revenue, rewards_tokens=reward_usd / price, active_nodes=nodes.round())))
+    return pd.concat(rows, ignore_index=True)
+
+
+def unlocks(tax, daily):
+    """Scheduled token unlocks, past and coming, with who receives them."""
+    last = daily[daily.date == END].set_index("asset_id").circulating_supply
+    cand = tax[tax.asset_class.isin(["GOVERNANCE", "UTILITY", "NATIVE_COIN"])].asset_id.tolist()
+    rows = []
+    for j, a in enumerate(cand[::4]):
+        for month in range(-12, 13, 3):
+            day = (END + pd.DateOffset(months=month)).normalize() + pd.Timedelta(days=int(rng.integers(0, 28)))
+            share = float(rng.uniform(0.002, 0.02))
+            rows.append((a, day, share * last[a], ["team", "investors", "ecosystem"][(j + month) % 3]))
+    for a, day, share, who in [("tkn017", "2027-01-08", 0.12, "investors"), ("tkn033", "2027-01-15", 0.07, "team"), ("cedx", "2027-02-02", 0.045, "ecosystem")]:
+        if a in last:
+            rows.append((a, pd.Timestamp(day), share * last[a], who))
+    df = pd.DataFrame(rows, columns=["asset_id", "unlock_date", "tokens", "recipient"])
+    return df.sort_values(["unlock_date", "asset_id"]).reset_index(drop=True)
+
+
 def incidents():
     return pd.DataFrame([
         ("i-1", "glide", "2025-06-18", "PRICE_MANIPULATION", 4.2e6), ("i-2", "harborlend", "2025-11-03", "FLASH_LOAN", 9.8e6),
@@ -356,7 +394,7 @@ def write(folder):
         "chains": chain_meta, "chain_daily": chain_daily, "protocols": proto_meta, "protocol_daily": proto_daily,
         "protocol_holdings": holdings, "funds": fund_meta, "fund_daily": fund_daily, "fund_chains": fund_chains,
         "fund_settlement": fund_settle, "legal_entities": pd.DataFrame(ENTITIES, columns=["entity_id", "entity_name", "role"]),
-        "incidents": incidents(), "news": news(tax),
+        "incidents": incidents(), "news": news(tax), "depin_daily": depin(tax, daily), "token_unlocks": unlocks(tax, daily),
     }
     for name, df in tables.items():
         df.to_parquet(folder / f"{name}.parquet", index=False)

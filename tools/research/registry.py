@@ -1,5 +1,5 @@
 """The list of research tools. The MCP server and the tests both read this."""
-from . import calculators, data, detection, external, graph, output
+from . import calculators, data, detection, external, graph, output, supply
 
 TOOLS = {
     # Data
@@ -16,6 +16,9 @@ TOOLS = {
     "exposure": graph.exposure, "shared_providers": graph.shared_providers,
     # Outside information
     "news_search": external.news_search, "get_incidents": external.get_incidents,
+    # Supply and flows
+    "depin_economics": supply.depin_economics, "token_unlocks": supply.token_unlocks, "past_unlock_moves": supply.past_unlock_moves,
+    "stablecoin_flows": supply.stablecoin_flows,
     # Output
     "make_chart": output.make_chart, "write_report": output.write_report,
 }

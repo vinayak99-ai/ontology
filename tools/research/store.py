@@ -6,7 +6,7 @@ import numpy as np
 import pandas as pd
 
 TABLES = ["taxonomy", "asset_daily", "asset_activity", "benchmarks", "benchmark_daily", "chains", "chain_daily", "protocols",
-          "protocol_daily", "protocol_holdings", "funds", "fund_daily", "fund_chains", "fund_settlement", "legal_entities", "incidents", "news"]
+          "protocol_daily", "protocol_holdings", "funds", "fund_daily", "fund_chains", "fund_settlement", "legal_entities", "incidents", "news", "depin_daily", "token_unlocks"]
 PREVIEW_ROWS = 40
 
 
@@ -40,13 +40,14 @@ class Workspace:
         self.t = {}
         for name in TABLES:
             df = pd.read_parquet(self.dir / f"{name}.parquet")
-            if "date" in df:
-                df["date"] = pd.to_datetime(df["date"])
+            for col in ("date", "unlock_date"):
+                if col in df:
+                    df[col] = pd.to_datetime(df[col])
             self.t[name] = df
         self.taxonomy = self.t["taxonomy"]
         self.covered = set(self.taxonomy.asset_id)
         # Coverage applies everywhere: rows about other assets are dropped on load.
-        for name in ["asset_daily", "asset_activity", "protocol_holdings"]:
+        for name in ["asset_daily", "asset_activity", "protocol_holdings", "depin_daily", "token_unlocks"]:
             self.t[name] = self.t[name][self.t[name].asset_id.isin(self.covered)]
         self.results, self.charts = {}, {}
         self.output_dir = Path(output_dir or self.dir / "outputs")

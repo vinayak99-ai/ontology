@@ -132,6 +132,30 @@ def test_news_flags_instructions_and_hides_uncovered(ws):
     assert not any("out001" in (x["asset_ids"] or "") for x in r["rows"])
 
 
+def test_depin_flags_subsidised_network(ws):
+    r = call(ws, "depin_economics")
+    worst = r["rows"][-1]
+    assert worst["reading"] == "rewards far above revenue" and worst["revenue_to_rewards"] < 0.25
+    assert any(x["reading"] == "revenue covers rewards" for x in r["rows"])
+    with pytest.raises(ToolError, match="No DePIN data"):
+        call(ws, "depin_economics", asset_ids=["ald"])
+
+
+def test_large_coming_unlock_found(ws):
+    r = call(ws, "token_unlocks", days_ahead=60, min_share=0.05)
+    top = r["rows"][0]
+    assert top["asset_id"] == "tkn017" and top["share_of_supply"] == pytest.approx(0.12) and top["days_of_volume"] > 1
+    assert call(ws, "past_unlock_moves", min_share=0.01)["row_count"] > 10
+
+
+def test_stablecoin_flows_show_burn_during_depeg(ws):
+    r = call(ws, "stablecoin_flows", start="2026-03-01", end="2026-03-31")
+    usdb = next(x for x in r["rows"] if x["asset_id"] == "usdb1")
+    assert usdb["change_pct"] < -0.1
+    chains = call(ws, "stablecoin_flows", by="chain")
+    assert chains["row_count"] == 8 and all(x["supply_end_usd"] > 0 for x in chains["rows"])
+
+
 # ---- Calculators match hand calculations -----------------------------------------------------
 def test_returns_match_prices(ws):
     p = ws.t["asset_daily"].query("asset_id == 'bir'").set_index("date").price_usd
@@ -175,7 +199,7 @@ def test_example_prompts_run_end_to_end(data_dir, tmp_path):
 # ---- Skills and server -------------------------------------------------------------------------
 def test_skills_name_only_real_tools():
     skills = sorted((ROOT / "skills").glob("*/SKILL.md"))
-    assert len(skills) == 7
+    assert len(skills) == 10
     for path in skills:
         text = path.read_text()
         meta = dict(line.split(": ", 1) for line in text.split("---")[1].strip().splitlines())
@@ -204,4 +228,4 @@ def test_mcp_server_lists_tools(data_dir):
     body = lambda r: json.loads(r.content[0].text)
     assert body(res)["status"] == "covered"
     assert "Not in coverage" in body(bad)["error"]
-    assert len(body(skills)) == 7 if isinstance(body(skills), list) else True
+    assert len(body(skills)) == 10 if isinstance(body(skills), list) else True

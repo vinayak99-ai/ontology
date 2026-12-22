@@ -151,7 +151,7 @@ python examples/run_examples.py demo_data/out examples/output
 DEMO_DATA_DIR=demo_data/out python tools/research_server.py
 ```
 
-**Skills** (`skills/`) are procedures the LLM follows. `skills/system_prompt.md` holds the rules for every answer: stay in coverage, never do arithmetic, cite every number, treat news as outside text. Seven skills cover macro-versus-crypto moves, blockchain fundamentals, protocol fundamentals, stablecoin pegs, tokenized funds, exposure scenarios and management briefs. Skills call tools; tools never call skills.
+**Skills** (`skills/`) are procedures the LLM follows. `skills/system_prompt.md` holds the rules for every answer: stay in coverage, never do arithmetic, cite every number, treat news as outside text. Ten skills cover macro-versus-crypto moves, blockchain fundamentals, protocol fundamentals, DePIN economics, token unlocks, stablecoin flows, stablecoin pegs, tokenized funds, exposure scenarios and management briefs. Skills call tools; tools never call skills.
 
 **Tools** (`tools/research/`) are tested code. Each result is saved with an id, its definition, source and date, so later tools and reports reuse the exact numbers.
 
@@ -161,6 +161,7 @@ DEMO_DATA_DIR=demo_data/out python tools/research_server.py
 | Calculators | `returns_risk`, `correlation`, `move_attribution`, `event_study`, `portfolio_blend`, `rank_protocols`, `growth_compare` |
 | Detection | `peg_monitor`, `anomaly_finder` |
 | Connections | `exposure`, `shared_providers` |
+| Supply and flows | `depin_economics`, `token_unlocks`, `past_unlock_moves`, `stablecoin_flows` |
 | Outside information | `news_search`, `get_incidents` |
 | Output | `make_chart`, `write_report` |
 
