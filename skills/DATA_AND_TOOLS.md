@@ -16,7 +16,7 @@ Every tool below exists and is tested on fictional demo data (`demo_data/generat
 | legal_entities | Issuers, transfer agents, custodians, managers | Fund documents, issuer disclosures | On change |
 | depin_daily | DePIN customer revenue, token rewards, active nodes | DePIN-specific data (network dashboards or a vendor that covers DePIN). Check availability first | Daily |
 | token_unlocks | Unlock dates, amounts, recipients | Token unlock and vesting data vendor | Weekly |
-| asset_profiles | Team, audits, allocation, value accrual, admin key | Analyst-maintained, from whitepapers, audit reports and contract checks | On review |
+| asset_profiles | Team, audits, allocation, value accrual, admin key, quantum exposure and migration plan | Analyst-maintained, from whitepapers, audit reports and contract checks | On review |
 | holder_concentration | Top 10 and top 100 wallet share, exchange share, holder count | On-chain analytics vendor with wallet labels | Weekly |
 | derivatives_daily | Futures open interest, funding rate, basis | Derivatives data vendor (exchange aggregator) | Daily or intraday |
 | etp_flows | Exchange-traded product flows and AUM | ETP issuer data or an aggregator | Daily |
@@ -27,6 +27,7 @@ Every tool below exists and is tested on fictional demo data (`demo_data/generat
 | rwa_products, rwa_daily | Tokenized real-world asset products: category, issuer, chain, value, holders, DeFi use | Tokenized asset data vendor | Daily |
 | rwa_perps_daily | Open interest and volume in perpetual futures on real-world assets | Derivatives data vendor covering on-chain perpetual exchanges | Daily |
 | activity_adjusted | Transactions and addresses with bots, wash trading and spam removed | On-chain analytics vendor with an adjusted-activity method | Daily |
+| themes.yaml | Top-of-mind themes with keywords, asset classes and follow-up tools | Research team | On review |
 | news | Headlines with source and link | News API licensed for internal use | Intraday |
 | incidents | Security incidents and losses | Security incident database | Daily |
 
@@ -53,6 +54,7 @@ Every tool below exists and is tested on fictional demo data (`demo_data/generat
 | treasury-companies | treasury_monitor, resolve_asset, returns_risk, get_prices, holder_concentration, regulatory_tracker, news_search | treasury_companies, treasury_daily, asset_daily, holder_concentration, regulatory_events, news |
 | tokenization-landscape | tokenization_landscape, get_fund_data, shared_providers, regulatory_tracker, make_chart, news_search | rwa_products, rwa_daily, rwa_perps_daily, fund tables, regulatory_events, news |
 | activity-quality-check | resolve_asset, get_chain_metrics, activity_quality, anomaly_finder, holder_concentration, make_chart | activity_adjusted, asset_daily, holder_concentration |
+| top-of-mind | top_of_mind, get_asset_profile, regulatory_tracker, stablecoin_flows, positioning, treasury_monitor, tokenization_landscape, get_incidents, news_search | news, themes.yaml, plus the follow-up tools' data |
 | management-brief | write_report (plus whatever the other skills produced) | Results from other skills |
 
 ## Gaps to close before going live
@@ -61,5 +63,6 @@ Every tool below exists and is tested on fictional demo data (`demo_data/generat
 - **DePIN, holder labels and governance data** are the least standard. Confirm a source covers your assets before promising these skills.
 - **asset_profiles** has no vendor; it is a research team record. Agree who fills it in and how often it is reviewed.
 - **Regulatory summaries** need compliance sign-off before they reach senior management.
+- **Top of mind is only as good as the news feed.** Broad, timely coverage matters more for this skill than any other.
 - **Live quotes** should stay out of period-end metrics; use them only for "now" questions.
 - **Intraday data** (liquidations, order books) is not covered. Add it if positioning questions need same-day answers.

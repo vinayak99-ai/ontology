@@ -53,6 +53,7 @@ Seeded, so every run gives the same numbers. Daily data runs from 2025-01-01 to 
 | Only one treasury company trades above its coins; another sold coins in November | `treasury_monitor` |
 | Tokenized stocks grow fastest; private credit is the most used in DeFi | `tokenization_landscape` |
 | Harbor chain and TKN042 activity is mostly bots | `activity_quality` |
+| Quantum safety is the theme heating up; restaking slashing is a new cluster matching no theme; Alder has a third of supply in exposed-key addresses and no migration plan | `top_of_mind`, `get_asset_profile` |
 | Sample Mint Ltd issues two stablecoins held widely by protocols and funds | `exposure` from e-mint |
 
 To use real data, replace these files with your own tables using the same column names.

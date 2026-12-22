@@ -12,13 +12,15 @@ description: Compares blockchains on real usage (fees, active accounts, transact
 5. `returns_risk` for the native coins over the period, for volatility and drawdown alongside the usage figures.
 6. `get_protocol_metrics` for protocols on each chain, to show which apps drive its TVL and fees. Name the top three per chain.
 7. `get_incidents` for those protocols over the last two years, and `news_search` for the native coins over the last 30 days.
-8. If the user wants a write-up, follow the management-brief skill and cite the results above.
+8. `get_asset_profile` for each chain's native coin, for quantum readiness: share of supply in exposed-key addresses and the migration plan.
+9. If the user wants a write-up, follow the management-brief skill and cite the results above.
 
 ## Output
 - One line per chain: growing on usage, growing on price only, or shrinking.
 - A table: fee, account, transaction, stablecoin and TVL growth; native price growth; usage minus price.
 - Charts of fees and active accounts, rebased to 100.
 - Which protocols drive each chain, plus any incidents and recent news.
+- Quantum readiness: exposed-key supply and migration plan.
 - Caveats.
 
 ## How to read it

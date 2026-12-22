@@ -1,0 +1,46 @@
+# Top-of-mind themes for digital assets.
+# The top-of-mind skill scores each theme against the news every week.
+# Add, change or retire themes here after review. The skill proposes new ones; it never adds them itself.
+themes:
+  - id: quantum-safety
+    name: Quantum safety
+    why: Quantum computers could one day forge signatures on coins whose public keys are exposed. Chains need a plan to move to quantum-safe signatures.
+    keywords: [quantum, post-quantum, exposed public key, signature upgrade]
+    asset_classes: [NATIVE_COIN]
+    tools: [get_asset_profile]
+    status: watch
+  - id: stablecoin-rules
+    name: Stablecoin rules
+    why: Reserve, licensing and disclosure rules decide which stablecoins can be used, and by whom.
+    keywords: [stablecoin bill, stablecoin reserve, reserve rule, stablecoin issuers]
+    asset_classes: [STABLECOIN]
+    tools: [regulatory_tracker, stablecoin_flows]
+    status: active
+  - id: exchange-traded-products
+    name: Exchange-traded products
+    why: New products open coins to traditional investors; flows move prices.
+    keywords: [exchange-traded product, etp, etf]
+    asset_classes: [NATIVE_COIN]
+    tools: [positioning]
+    status: active
+  - id: treasury-company-stress
+    name: Treasury company stress
+    why: Companies trading below their coins may sell them; index removals cut demand for their shares.
+    keywords: [treasury compan, value of their coins, index provider reviews]
+    asset_classes: [NATIVE_COIN]
+    tools: [treasury_monitor]
+    status: active
+  - id: tokenization
+    name: Tokenization
+    why: Funds, stocks and credit moving on-chain; the asset manager's own business.
+    keywords: [tokenized, tokenization, fund token, transfer agent]
+    asset_classes: [TOKENIZED_FUND]
+    tools: [tokenization_landscape, get_fund_data]
+    status: active
+  - id: protocol-security
+    name: Protocol security
+    why: Hacks and exploits cause sudden losses and contagion.
+    keywords: [exploit, hack, drained, security incident, attack on]
+    asset_classes: [GOVERNANCE]
+    tools: [get_incidents]
+    status: active

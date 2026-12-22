@@ -225,6 +225,24 @@ def test_activity_quality(ws):
     assert tok["organic_share_transactions"] < 0.4
 
 
+def test_top_of_mind_and_quantum(ws):
+    r = call(ws, "top_of_mind", weeks=4)
+    top = r["rows"][0]
+    assert top["theme_id"] == "quantum-safety" and top["trend"] in ("new", "heating up")
+    cand = ws.result(next(n.split(": ")[1] for n in r["notes"] if n.startswith("Candidate")))["frame"]
+    assert "restaking" in set(cand.keyword)
+    flags = {x["asset_id"]: x["red_flags"] for x in call(ws, "get_asset_profile", asset_ids=["ald", "dun"])["rows"]}
+    assert "quantum" in flags["ald"] and "quantum" not in flags["dun"]
+
+
+def test_themes_file_names_real_tools():
+    import yaml
+    for th in yaml.safe_load((ROOT / "skills" / "themes.yaml").read_text())["themes"]:
+        assert th["keywords"] and th["why"]
+        for t in th["tools"]:
+            assert t in TOOLS
+
+
 # ---- Calculators match hand calculations -----------------------------------------------------
 def test_returns_match_prices(ws):
     p = ws.t["asset_daily"].query("asset_id == 'bir'").set_index("date").price_usd
@@ -268,7 +286,7 @@ def test_example_prompts_run_end_to_end(data_dir, tmp_path):
 # ---- Skills and server -------------------------------------------------------------------------
 def test_skills_name_only_real_tools():
     skills = sorted((ROOT / "skills").glob("*/SKILL.md"))
-    assert len(skills) == 20
+    assert len(skills) == 21
     for path in skills:
         text = path.read_text()
         meta = dict(line.split(": ", 1) for line in text.split("---")[1].strip().splitlines())
@@ -297,4 +315,4 @@ def test_mcp_server_lists_tools(data_dir):
     body = lambda r: json.loads(r.content[0].text)
     assert body(res)["status"] == "covered"
     assert "Not in coverage" in body(bad)["error"]
-    assert len(body(skills)) == 20 if isinstance(body(skills), list) else True
+    assert len(body(skills)) == 21 if isinstance(body(skills), list) else True

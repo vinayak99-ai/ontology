@@ -27,11 +27,13 @@ def get_asset_profile(ws, asset_ids: list[str]) -> dict:
             out.append("no value flows to token holders")
         if r.admin_key == "single key":
             out.append("one key can change the contracts")
+        if r.exposed_key_supply_share > 0.15 and r.quantum_migration in ("none", "researching"):
+            out.append("large share of supply in exposed-key addresses and no quantum migration plan")
         return "; ".join(out)
 
     p["red_flags"] = p.apply(flags, axis=1)
     notes = [f"No profile for: {', '.join(missing)}. Stablecoins, funds, wrapped and staked tokens are reviewed with other skills."] if missing else []
-    return ws.save("get_asset_profile", p, "Token facts from the profile table. Allocations are shares of total supply at launch.", notes=notes,
+    return ws.save("get_asset_profile", p, "Token facts from the profile table. Allocations are shares of total supply at launch. exposed_key_supply_share = share of supply in addresses whose public key is already visible on-chain, first at risk from a future quantum computer.", notes=notes,
                    params=dict(asset_ids=ids))
 
 

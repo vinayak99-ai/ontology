@@ -23,10 +23,13 @@ A skill is a written procedure the LLM follows for one kind of question. Skills 
 | treasury-companies | Listed companies holding crypto: mNAV, debt, buying or selling |
 | tokenization-landscape | The whole tokenized real-world asset market and its perpetual futures |
 | activity-quality-check | Raw against adjusted activity, run before quoting usage |
+| top-of-mind | What is heating up across the themes in themes.yaml, and candidate new themes |
 | management-brief | A short dated summary for senior management, built from other skills' results |
 
 Each `SKILL.md` has frontmatter (`name`, `description`), then: when to use it, steps with tool calls, what to output, and checks before answering.
 
 `system_prompt.md` holds the rules that apply to every answer.
+
+`themes.yaml` lists the top-of-mind themes, kept by the research team.
 
 `DATA_AND_TOOLS.md` lists, for every skill, the tools it uses and the data those tools need. `data_points.csv` is the same need as a checklist of 72 data points, to fill in with vendor and availability.

@@ -301,6 +301,25 @@ def news(tax):
         ("2026-11-12", "TKN042 rallies on listing rumours", "Traders bid up the token ahead of an unconfirmed exchange listing.", "tkn042"),
         ("2026-11-20", "TKN117 doubles its marketing budget", "The project announced a new promotion campaign.", "tkn117"),
         ("2026-10-15", "Sample Treasury Fund A adds a second blockchain", "The fund now issues shares on Alder and Birch.", "tok-f-a"),
+        # Theme stories, rising in recent weeks
+        ("2026-09-02", "Researchers publish new estimate for quantum attacks on signatures", "A paper narrows the timeline for breaking elliptic curve keys.", ""),
+        ("2026-11-24", "Quantum computing firm reports error-correction milestone", "Analysts ask what it means for blockchain signatures.", ""),
+        ("2026-12-03", "Birch developers propose post-quantum signature upgrade", "The plan would let holders move coins to quantum-safe addresses.", "bir"),
+        ("2026-12-09", "Old Alder addresses with exposed public keys hold large share of supply", "Coins in reused addresses would be first at risk from quantum computers.", "ald"),
+        ("2026-12-14", "Standards body finalises post-quantum cryptography guidance", "Custodians review key management plans.", ""),
+        ("2026-12-17", "Dune foundation says quantum migration is scheduled for 2027", "Validators will rotate to new signature schemes.", "dun"),
+        ("2026-10-20", "Northland stablecoin bill passes committee", "Issuers would need full reserves in cash and short-term government debt.", "usda1,usdg1"),
+        ("2026-12-15", "Northland publishes draft stablecoin reserve rule", "Issuers have 60 days to comment.", "usda1,usdg1,usdb1"),
+        ("2026-12-16", "Stablecoin issuers respond to Northland reserve proposal", "Sample Mint Ltd says it already meets the rule.", "usda1"),
+        ("2026-11-05", "Regulator approves exchange-traded product holding Birch", "Trading starts next month.", "bir"),
+        ("2026-12-12", "Exchange-traded product applications filed for three more coins", "Decisions are due in the first quarter.", "dun,glc"),
+        ("2026-11-28", "Sample index provider reviews treasury companies in equity indices", "Some companies may be removed.", ""),
+        ("2026-12-11", "Treasury company shares slide below the value of their coins", "Several companies consider selling coins to repay debt.", "ald,dun"),
+        # A new cluster that matches no theme yet
+        ("2026-12-08", "Restaking protocol slashes operators after outage", "Stakers lost part of their deposits.", "stald"),
+        ("2026-12-13", "Restaking slashing rules questioned after second incident", "Liquid staking tokens fall.", "stald,stdun"),
+        ("2026-12-16", "Restaking providers pause new deposits", "Slashing risk reviewed across staking services.", "stdun,stglc"),
+        ("2026-12-18", "Analysts warn on restaking slashing contagion", "Lending protocols review staked collateral.", "stald"),
         ("2026-11-30", "Tokenized treasury funds see record inflows", "Funds holding short-term government debt grew strongly.", "tok-f-a,tok-f-c"),
         ("2026-12-02", "Sample Mint Ltd publishes reserve report", "The issuer reported reserves above circulating supply.", "usda1,usdg1"),
         ("2026-12-10", "Unlisted token OUT001 surges", "A token outside the coverage list rose sharply.", "out001"),
@@ -370,7 +389,11 @@ def profiles(tax):
                    audits=int(rng.integers(1, 5)), last_audit_date=END - pd.Timedelta(days=int(rng.integers(30, 600))),
                    alloc_team=team, alloc_investors=investors, alloc_treasury=treasury, alloc_community=1 - team - investors - treasury,
                    value_accrual=["fee share", "buyback", "staking rewards", "none"][i % 4], max_supply_capped=bool(i % 3),
-                   admin_key="multisig" if i % 5 else "single key", governance="token vote" if r.asset_class == "GOVERNANCE" else "foundation")
+                   admin_key="multisig" if i % 5 else "single key", governance="token vote" if r.asset_class == "GOVERNANCE" else "foundation",
+                   exposed_key_supply_share=float(rng.uniform(0.02, 0.12)), quantum_migration=["none", "researching", "proposed", "scheduled"][i % 4])
+        if r.asset_class == "NATIVE_COIN":
+            row.update({"ald": dict(exposed_key_supply_share=0.31, quantum_migration="none"), "bir": dict(exposed_key_supply_share=0.18, quantum_migration="proposed"),
+                        "dun": dict(exposed_key_supply_share=0.06, quantum_migration="scheduled")}.get(r.asset_id, {}))
         if r.asset_id == "tkn042":
             row.update(team_public=False, audits=0, last_audit_date=pd.NaT, alloc_team=0.38, alloc_investors=0.22, alloc_treasury=0.2, alloc_community=0.2,
                        value_accrual="none", admin_key="single key")
@@ -420,7 +443,7 @@ def holders(tax):
             t10 = np.clip(t10 + np.linspace(0, 0.3, len(weeks)) ** 2 * 3, 0, 0.8)
         exch = np.clip(rng.uniform(0.1, 0.3) + rng.normal(0, 0.003, len(weeks)).cumsum(), 0.02, 0.6)
         if r.asset_id == "ald":
-            exch[-2:] += [0.03, 0.05]  # coins moving to exchanges before the sell-off
+            exch[-2:] += [0.05, 0.08]  # coins moving to exchanges before the sell-off
         rows.append(pd.DataFrame(dict(asset_id=r.asset_id, date=weeks, top10_share=t10, top100_share=np.clip(t10 * 1.6, 0, 0.98),
                                       exchange_share=exch, holder_count=(rng.uniform(5e3, 2e6) * np.exp(rng.uniform(-0.1, 0.4) * np.arange(len(weeks)) / 52)).round())))
     return pd.concat(rows, ignore_index=True)

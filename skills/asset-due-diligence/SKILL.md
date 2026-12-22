@@ -21,7 +21,7 @@ The output is a checklist an analyst can sign off. It never says whether to buy 
 
 ## Report sections
 1. Summary: what the token is and the main red flags, in three lines.
-2. Team and security: team public or not, audits, admin key, incidents.
+2. Team and security: team public or not, audits, admin key, incidents, and quantum exposure (share of supply in exposed-key addresses, migration plan).
 3. Token design: allocation, supply cap, how value reaches holders.
 4. Usage and fundamentals.
 5. Market: return, volatility, drawdown, liquidity.
